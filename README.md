@@ -1,5 +1,9 @@
 # wayvibes-tui
 
+[![CI](https://github.com/caml07/wayvibes-tui/actions/workflows/ci.yml/badge.svg)](https://github.com/caml07/wayvibes-tui/actions/workflows/ci.yml)
+[![Rust](https://img.shields.io/badge/rust-1.88+-orange?logo=rust)](https://www.rust-lang.org)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 A native Linux terminal interface for [WayVibes](https://github.com/sahaj-b/wayvibes), built with Rust, Ratatui and Crossterm.
 
 Browse soundpacks, inspect their key mappings, route keyboard/audio devices, and supervise WayVibes from a responsive sampler-deck interface. Real evdev key presses light up the rendered keyboard without grabbing the device or storing key history.
