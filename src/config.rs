@@ -36,6 +36,7 @@ pub struct WayvibesConfig {
 #[serde(default)]
 pub struct UiConfig {
     pub selected_soundpack: Option<String>,
+    pub theme: Option<String>,
 }
 
 impl Default for Config {
@@ -133,6 +134,10 @@ pub fn home_dir() -> PathBuf {
 
 fn config_path() -> PathBuf {
     config_home().join("wayvibes-tui/config.json")
+}
+
+pub fn themes_path() -> PathBuf {
+    config_home().join("wayvibes-tui/themes.json")
 }
 
 #[cfg(test)]

@@ -17,6 +17,7 @@ pub struct KeyMonitor {
     pressed: BTreeSet<u16>,
     recent: HashMap<u16, Instant>,
     last_key: Option<u16>,
+    has_seen_input: bool,
     error: Option<String>,
 }
 
@@ -34,8 +35,20 @@ impl KeyMonitor {
             pressed: BTreeSet::new(),
             recent: HashMap::new(),
             last_key: None,
+            has_seen_input: false,
             error: None,
         }
+    }
+
+    pub fn has_seen_input(&self) -> bool {
+        self.has_seen_input
+    }
+
+    /// Lights a keycap without touching device state; used by preview mode.
+    pub fn simulate_press(&mut self, code: u16) {
+        let now = Instant::now();
+        self.recent.insert(code, now);
+        self.last_key = Some(code);
     }
 
     pub fn bind(&mut self, selected: Option<&InputDevice>) {
@@ -126,6 +139,7 @@ impl KeyMonitor {
                 self.pressed.remove(&code);
             }
             1 | 2 => {
+                self.has_seen_input = true;
                 self.pressed.insert(code);
                 self.recent.insert(code, now);
                 self.last_key = Some(code);

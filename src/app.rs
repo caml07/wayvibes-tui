@@ -1,4 +1,7 @@
-use std::{path::PathBuf, time::Instant};
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Result, bail};
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -6,16 +9,18 @@ use ratatui::widgets::ListState;
 
 use crate::{
     audio::{self, OutputSink},
-    config::Config,
+    config::{self, Config},
     device::{self, InputDevice},
     key_monitor::KeyMonitor,
     process::{LaunchSpec, ProcessManager},
     soundpack::{self, Soundpack},
+    theme::{self, ThemeSet},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Main,
+    Themes,
     Devices,
     Outputs,
     Help,
@@ -51,6 +56,13 @@ impl Notice {
 
 pub struct App {
     pub config: Config,
+    pub demo: bool,
+    pub last_flash: Option<Instant>,
+    pub flash_seed: u64,
+    pub themes: ThemeSet,
+    pub theme_state: ListState,
+    pub theme_preview: Option<String>,
+    pub theme_override: Option<String>,
     pub config_path: PathBuf,
     pub soundpacks: Vec<Soundpack>,
     pub pack_state: ListState,
@@ -71,7 +83,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new() -> Result<Self> {
+    pub fn new(demo: bool) -> Result<Self> {
         let (config, config_path) = Config::load()?;
         let process = ProcessManager::load()?;
         let soundpacks = soundpack::discover(&config.general.soundpacks_dir);
@@ -103,8 +115,26 @@ impl App {
             .unwrap_or(0);
         output_state.select(Some(output_selection));
 
+        let themes = ThemeSet::load(&config::themes_path());
+        let mut theme_state = ListState::default();
+        theme_state.select(Some(themes.index_of(config.ui.theme.as_deref())));
+        let (_, theme_errors) = theme::load_user_themes(&config::themes_path());
+        let startup_notice = (!theme_errors.is_empty()).then(|| {
+            Notice::new(
+                format!("Custom themes skipped: {}", theme_errors.join("; ")),
+                NoticeLevel::Warning,
+            )
+        });
+
         Ok(Self {
             config,
+            demo,
+            last_flash: None,
+            flash_seed: 0x2545F4914F6CDD1D,
+            themes,
+            theme_state,
+            theme_preview: None,
+            theme_override: None,
             config_path,
             soundpacks,
             pack_state,
@@ -118,7 +148,7 @@ impl App {
             output_state,
             mode: Mode::Main,
             process,
-            notice: None,
+            notice: startup_notice,
             pending_launch: None,
             quit_after_stop: false,
             should_quit: false,
@@ -135,9 +165,31 @@ impl App {
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
             return self.request_quit();
         }
+        if key.modifiers.contains(KeyModifiers::ALT) && key.code == KeyCode::Char('p') {
+            self.demo = !self.demo;
+            if self.demo {
+                self.pending_launch = None;
+            }
+            self.notify(
+                if self.demo {
+                    "Preview on: keys only light up the deck."
+                } else {
+                    "Preview off: controls are live again."
+                },
+                NoticeLevel::Info,
+            );
+            return Ok(());
+        }
+        if self.demo
+            && !matches!(self.mode, Mode::Themes | Mode::Quit)
+            && !matches!(key.code, KeyCode::Esc | KeyCode::Char('q' | '?' | 't'))
+        {
+            return Ok(());
+        }
 
         match self.mode {
             Mode::Main => self.handle_main_key(key),
+            Mode::Themes => self.handle_theme_key(key),
             Mode::Devices => self.handle_device_key(key),
             Mode::Outputs => self.handle_output_key(key),
             Mode::Help => {
@@ -153,13 +205,19 @@ impl App {
         }
     }
 
+    const FLASH_INTERVAL: Duration = Duration::from_millis(400);
+
     pub fn tick(&mut self) -> Result<()> {
         self.key_monitor.poll();
+        if self.demo && !self.key_monitor.has_seen_input() && self.flash_due() {
+            self.flash_a_mapped_key();
+        }
         self.process.tick()?;
         if self.notice.as_ref().is_some_and(Notice::expired) {
             self.notice = None;
         }
-        if !self.process.is_running()
+        if !self.demo
+            && !self.process.is_running()
             && let Some(mut spec) = self.pending_launch.take()
         {
             self.revalidate_device();
@@ -190,6 +248,13 @@ impl App {
         self.pack_state
             .selected()
             .and_then(|index| self.soundpacks.get(index))
+    }
+
+    pub fn active_theme(&self) -> Option<&str> {
+        self.theme_preview
+            .as_deref()
+            .or(self.theme_override.as_deref())
+            .or(self.config.ui.theme.as_deref())
     }
 
     pub fn desired_spec(&self) -> Option<LaunchSpec> {
@@ -243,6 +308,10 @@ impl App {
                 self.mode = Mode::Outputs;
                 Ok(())
             }
+            KeyCode::Char('t') => {
+                self.open_theme_lab();
+                Ok(())
+            }
             KeyCode::Char('r') => {
                 self.refresh();
                 Ok(())
@@ -251,6 +320,26 @@ impl App {
             KeyCode::Char('[') => self.change_volume(-0.1),
             _ => Ok(()),
         }
+    }
+
+    fn handle_theme_key(&mut self, key: KeyEvent) -> Result<()> {
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') => {
+                self.theme_preview = None;
+                self.mode = Mode::Main;
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                move_selection(&mut self.theme_state, self.themes.len(), 1);
+                self.sync_theme_preview();
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                move_selection(&mut self.theme_state, self.themes.len(), -1);
+                self.sync_theme_preview();
+            }
+            KeyCode::Enter => self.apply_theme()?,
+            _ => {}
+        }
+        Ok(())
     }
 
     fn handle_device_key(&mut self, key: KeyEvent) -> Result<()> {
@@ -263,6 +352,13 @@ impl App {
                 move_selection(&mut self.device_state, self.devices.len(), -1)
             }
             KeyCode::Enter => {
+                if self.demo {
+                    self.notify(
+                        "Preview mode: input routing is disabled.",
+                        NoticeLevel::Warning,
+                    );
+                    return Ok(());
+                }
                 let device = self
                     .device_state
                     .selected()
@@ -294,6 +390,13 @@ impl App {
                 move_selection(&mut self.output_state, self.outputs.len(), -1)
             }
             KeyCode::Enter => {
+                if self.demo {
+                    self.notify(
+                        "Preview mode: output routing is disabled.",
+                        NoticeLevel::Warning,
+                    );
+                    return Ok(());
+                }
                 let sink = self
                     .output_state
                     .selected()
@@ -396,7 +499,63 @@ impl App {
         Ok(())
     }
 
+    fn open_theme_lab(&mut self) {
+        let name = self.themes.resolve(self.active_theme()).0;
+        self.theme_state
+            .select(Some(self.themes.index_of(Some(name))));
+        self.theme_preview = Some(name.to_owned());
+        self.mode = Mode::Themes;
+    }
+
+    fn sync_theme_preview(&mut self) {
+        let index = self.theme_state.selected().unwrap_or_default();
+        self.theme_preview = Some(self.themes.name_at(index).to_owned());
+    }
+
+    fn apply_theme(&mut self) -> Result<()> {
+        let theme = self
+            .theme_preview
+            .take()
+            .unwrap_or_else(|| self.themes.resolve(self.active_theme()).0.to_owned());
+        if self.demo {
+            self.theme_override = Some(theme);
+        } else {
+            self.config.ui.theme = Some(theme);
+            self.config.save(&self.config_path)?;
+        }
+        self.mode = Mode::Main;
+        Ok(())
+    }
+
+    fn flash_due(&mut self) -> bool {
+        match self.last_flash {
+            Some(seen) if seen.elapsed() < Self::FLASH_INTERVAL => false,
+            _ => {
+                self.last_flash = Some(Instant::now());
+                true
+            }
+        }
+    }
+
+    fn flash_a_mapped_key(&mut self) {
+        let Some(keys) = self
+            .selected_pack()
+            .map(|pack| pack.mapped_keys.iter().copied().collect::<Vec<_>>())
+            .filter(|keys| !keys.is_empty())
+        else {
+            return;
+        };
+        self.flash_seed ^= self.flash_seed << 13;
+        self.flash_seed ^= self.flash_seed >> 7;
+        self.flash_seed ^= self.flash_seed << 17;
+        let code = keys[(self.flash_seed % keys.len() as u64) as usize];
+        self.key_monitor.simulate_press(code);
+    }
+
     fn persist_selection(&mut self) -> Result<()> {
+        if self.demo {
+            return Ok(());
+        }
         self.config.ui.selected_soundpack =
             self.selected_pack().map(|pack| pack.directory_name.clone());
         self.config.save(&self.config_path)
@@ -449,4 +608,181 @@ fn move_selection(state: &mut ListState, length: usize, direction: isize) {
         current - 1
     };
     state.select(Some(next));
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use ratatui::widgets::ListState;
+
+    use super::*;
+    use crate::{config::Config, key_monitor::KeyMonitor, process::ProcessManager};
+
+    fn test_app() -> App {
+        App {
+            config: Config::default(),
+            demo: false,
+            last_flash: None,
+            flash_seed: 1,
+            themes: ThemeSet::builtin(),
+            theme_state: ListState::default(),
+            theme_preview: None,
+            theme_override: None,
+            config_path: PathBuf::from("/tmp/unused-wayvibes-tui-app-test.json"),
+            soundpacks: Vec::new(),
+            pack_state: ListState::default(),
+            devices: Vec::new(),
+            device_state: ListState::default(),
+            inaccessible_devices: 0,
+            selected_device: String::new(),
+            device_ready: true,
+            key_monitor: KeyMonitor::disconnected(),
+            outputs: Vec::new(),
+            output_state: ListState::default(),
+            mode: Mode::Main,
+            process: ProcessManager::empty(),
+            notice: None,
+            pending_launch: None,
+            quit_after_stop: false,
+            should_quit: false,
+        }
+    }
+
+    #[test]
+    fn theme_lab_previews_applies_and_reverts() -> Result<()> {
+        let mut app = test_app();
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('t'),
+            KeyModifiers::NONE,
+        )))?;
+        assert_eq!(app.mode, Mode::Themes);
+        assert_eq!(app.theme_preview.as_deref(), Some("sampler"));
+
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)))?;
+        assert_eq!(app.theme_preview.as_deref(), Some("sampler-light"));
+
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)))?;
+        assert_eq!(app.mode, Mode::Main);
+        assert!(app.theme_preview.is_none());
+        assert!(app.config.ui.theme.is_none());
+
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('t'),
+            KeyModifiers::NONE,
+        )))?;
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)))?;
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Enter,
+            KeyModifiers::NONE,
+        )))?;
+        assert_eq!(app.mode, Mode::Main);
+        assert_eq!(app.config.ui.theme.as_deref(), Some("sampler-light"));
+        Ok(())
+    }
+
+    #[test]
+    fn alt_p_toggles_demo_mode() -> Result<()> {
+        let mut app = test_app();
+        assert!(!app.demo);
+        let press = || Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::ALT));
+        app.handle_event(press())?;
+        assert!(app.demo);
+        app.handle_event(press())?;
+        assert!(!app.demo);
+        Ok(())
+    }
+
+    #[test]
+    fn demo_gate_ignores_all_normal_terminal_binds() -> Result<()> {
+        let mut app = test_app();
+        app.demo = true;
+        for key in ['s', '[', ']', 'd', 'o', 'j', 'k', 'r'] {
+            app.handle_event(Event::Key(KeyEvent::new(
+                KeyCode::Char(key),
+                KeyModifiers::NONE,
+            )))?;
+            assert!(app.notice.is_none(), "{key} must be silently ignored");
+            assert_eq!(app.mode, Mode::Main);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn entering_demo_cancels_a_pending_launch() -> Result<()> {
+        let mut app = test_app();
+        app.pending_launch = Some(LaunchSpec {
+            command: "wayvibes".into(),
+            soundpack: PathBuf::from("/tmp/pack"),
+            volume: 1.0,
+            input_device: "/dev/input/event0".into(),
+            output_sink: None,
+        });
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('p'),
+            KeyModifiers::ALT,
+        )))?;
+        assert!(app.demo);
+        assert!(app.pending_launch.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn preview_quit_modal_allows_explicit_leave_or_stop() -> Result<()> {
+        let mut leave = test_app();
+        leave.demo = true;
+        leave.mode = Mode::Quit;
+        leave.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('l'),
+            KeyModifiers::NONE,
+        )))?;
+        assert!(leave.should_quit);
+
+        let mut stop = test_app();
+        stop.demo = true;
+        stop.mode = Mode::Quit;
+        stop.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('s'),
+            KeyModifiers::NONE,
+        )))?;
+        assert!(stop.quit_after_stop);
+        assert_eq!(stop.mode, Mode::Main);
+        Ok(())
+    }
+
+    #[test]
+    fn demo_theme_lab_selects_for_the_session_without_writing_config() -> Result<()> {
+        let mut app = test_app();
+        app.demo = true;
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('t'),
+            KeyModifiers::NONE,
+        )))?;
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)))?;
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Enter,
+            KeyModifiers::NONE,
+        )))?;
+        assert_eq!(app.active_theme(), Some("sampler-light"));
+        assert!(app.config.ui.theme.is_none());
+        assert_eq!(app.mode, Mode::Main);
+        Ok(())
+    }
+
+    #[test]
+    fn demo_navigation_skips_config_persistence() -> Result<()> {
+        let directory = std::env::temp_dir().join("wayvibes-tui-demo-persist");
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("config.json");
+        let _ = std::fs::remove_file(&path);
+        let mut app = test_app();
+        app.config_path = path.clone();
+        app.demo = true;
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('j'),
+            KeyModifiers::NONE,
+        )))?;
+        assert!(!path.exists(), "preview navigation must not write config");
+        Ok(())
+    }
 }

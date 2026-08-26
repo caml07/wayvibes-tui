@@ -7,6 +7,7 @@ mod key_monitor;
 mod keyboard_widget;
 mod process;
 mod soundpack;
+mod theme;
 mod ui;
 
 use std::{
@@ -29,7 +30,7 @@ fn main() -> Result<()> {
     if std::env::args().any(|argument| matches!(argument.as_str(), "--help" | "-h")) {
         println!("wayvibes-tui {}", env!("CARGO_PKG_VERSION"));
         println!(
-            "\nUsage: wayvibes-tui [--diagnose]\n\n  --diagnose  Print a non-interactive compatibility report"
+            "\nUsage: wayvibes-tui [--demo] [--diagnose]\n\n  --demo      Open in preview mode: typing only lights up the deck\n  --diagnose  Print a non-interactive compatibility report"
         );
         return Ok(());
     }
@@ -39,7 +40,8 @@ fn main() -> Result<()> {
         signal_hook::flag::register(signal, Arc::clone(&shutdown))?;
     }
 
-    let mut app = App::new()?;
+    let demo = std::env::args().any(|argument| argument == "--demo");
+    let mut app = App::new(demo)?;
     let mut terminal = match ratatui::try_init() {
         Ok(terminal) => terminal,
         Err(error) => {

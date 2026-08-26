@@ -9,6 +9,14 @@ A native Linux terminal interface for [WayVibes](https://github.com/sahaj-b/wayv
 
 Browse soundpacks, inspect their key mappings, route keyboard/audio devices, and supervise WayVibes from a responsive sampler-deck interface. Real evdev key presses light up the rendered keyboard without grabbing the device or storing key history.
 
+## Demo
+
+<video src="docs/demo.mp4" controls muted loop>
+  <a href="docs/demo.mp4">Watch the wayvibes-tui demo</a>
+</video>
+
+[Download the demo video](docs/demo.mp4)
+
 The deprecated Python/Textual implementation remains available in the [`legacy-python`](https://github.com/caml07/wayvibes-tui/tree/legacy-python) branch.
 
 ## Features
@@ -20,6 +28,8 @@ The deprecated Python/Textual implementation remains available in the [`legacy-p
 - Correct WayVibes keyboard configuration by evdev name or stable path.
 - Start, stop, restart, process reattachment, and actionable logs.
 - Responsive layouts and keyboard-first controls.
+- Twelve built-in dark/light palettes plus user-defined JSON themes.
+- Safe preview mode for testing the live keybed without triggering controls.
 - PulseAudio/PipeWire sink discovery with a best-effort `PULSE_SINK` override.
 - Non-interactive compatibility report for support requests.
 
@@ -110,9 +120,21 @@ The default soundpack directory is `~/wayvibes/soundpacks`, which is populated b
 | `[` / `]` | Change desired volume |
 | `d` | Select keyboard input |
 | `o` | Select audio output override |
+| `t` | Open Theme Lab; preview with `j`/`k`, `Enter` applies, `Esc` reverts |
+| `Alt+P` | Toggle preview mode (all normal controls are locked) |
 | `r` | Refresh devices and soundpacks |
 | `?` | Open control manual |
 | `q` | Quit safely; choose whether WayVibes stays running |
+
+## Themes
+
+Theme Lab ships with Sampler, Gruvbox, Tokyo Night, Rosé Pine, Kanagawa, and Everforest, each with a light variant. The active palette previews before it is saved.
+
+Add or override themes in `$XDG_CONFIG_HOME/wayvibes-tui/themes.json` using twelve `#rrggbb` fields: `background`, `surface`, `raised`, `well`, `text`, `accent`, `accent_dim`, `success`, `danger`, `border`, `muted`, and `dim`.
+
+## Preview Mode
+
+Use `Alt+P` in the TUI or start with `wayvibes-tui --demo`. Preview locks all normal terminal controls, so you can type freely and see the evdev keybed glow without starting WayVibes or writing settings. Theme Lab selections made in preview last only for the current session.
 
 ## Manual Build
 
