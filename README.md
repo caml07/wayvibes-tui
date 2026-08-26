@@ -1,6 +1,7 @@
 # wayvibes-tui
 
 [![CI](https://github.com/caml07/wayvibes-tui/actions/workflows/ci.yml/badge.svg)](https://github.com/caml07/wayvibes-tui/actions/workflows/ci.yml)
+[![AUR](https://img.shields.io/aur/version/wayvibes-tui)](https://aur.archlinux.org/packages/wayvibes-tui)
 [![Rust](https://img.shields.io/badge/rust-1.88+-orange?logo=rust)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -21,6 +22,16 @@ The deprecated Python/Textual implementation remains available in the [`legacy-p
 - Responsive layouts and keyboard-first controls.
 - PulseAudio/PipeWire sink discovery with a best-effort `PULSE_SINK` override.
 - Non-interactive compatibility report for support requests.
+
+## Install from AUR
+
+On Arch Linux and derivatives, install the tagged release with your AUR helper:
+
+```sh
+yay -S wayvibes-tui        # or: paru -S wayvibes-tui
+```
+
+The package builds from source with Cargo, installs `/usr/bin/wayvibes-tui`, and depends on [`wayvibes-git`](https://aur.archlinux.org/packages/wayvibes-git) for the audio engine. Remember to log out after installation if you were just added to the `input` group.
 
 ## Quick Install
 
