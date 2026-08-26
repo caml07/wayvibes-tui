@@ -167,6 +167,9 @@ impl App {
         }
         if key.modifiers.contains(KeyModifiers::ALT) && key.code == KeyCode::Char('p') {
             self.demo = !self.demo;
+            if self.demo {
+                self.pending_launch = None;
+            }
             self.notify(
                 if self.demo {
                     "Preview on: keys only light up the deck."
@@ -177,10 +180,16 @@ impl App {
             );
             return Ok(());
         }
+        if self.demo
+            && self.mode != Mode::Themes
+            && !matches!(key.code, KeyCode::Esc | KeyCode::Char('q' | '?' | 't'))
+        {
+            return Ok(());
+        }
 
         match self.mode {
             Mode::Main => self.handle_main_key(key),
-            Mode::Themes => Ok(()),
+            Mode::Themes => self.handle_theme_key(key),
             Mode::Devices => self.handle_device_key(key),
             Mode::Outputs => self.handle_output_key(key),
             Mode::Help => {
@@ -207,7 +216,8 @@ impl App {
         if self.notice.as_ref().is_some_and(Notice::expired) {
             self.notice = None;
         }
-        if !self.process.is_running()
+        if !self.demo
+            && !self.process.is_running()
             && let Some(mut spec) = self.pending_launch.take()
         {
             self.revalidate_device();
@@ -238,6 +248,13 @@ impl App {
         self.pack_state
             .selected()
             .and_then(|index| self.soundpacks.get(index))
+    }
+
+    pub fn active_theme(&self) -> Option<&str> {
+        self.theme_preview
+            .as_deref()
+            .or(self.theme_override.as_deref())
+            .or(self.config.ui.theme.as_deref())
     }
 
     pub fn desired_spec(&self) -> Option<LaunchSpec> {
@@ -281,51 +298,48 @@ impl App {
                 move_selection(&mut self.pack_state, self.soundpacks.len(), -1);
                 self.persist_selection()
             }
-            KeyCode::Enter => {
-                if !self.preview_blocked("apply") {
-                    self.apply_selection()
-                } else {
-                    Ok(())
-                }
-            }
-            KeyCode::Char('s') => {
-                if !self.preview_blocked("start and stop") {
-                    self.toggle_process()
-                } else {
-                    Ok(())
-                }
-            }
+            KeyCode::Enter => self.apply_selection(),
+            KeyCode::Char('s') => self.toggle_process(),
             KeyCode::Char('d') => {
-                if !self.preview_blocked("input routing") {
-                    self.mode = Mode::Devices;
-                }
+                self.mode = Mode::Devices;
                 Ok(())
             }
             KeyCode::Char('o') => {
-                if !self.preview_blocked("output routing") {
-                    self.mode = Mode::Outputs;
-                }
+                self.mode = Mode::Outputs;
                 Ok(())
             }
-            KeyCode::Char('t') => self.cycle_theme(),
+            KeyCode::Char('t') => {
+                self.open_theme_lab();
+                Ok(())
+            }
             KeyCode::Char('r') => {
                 self.refresh();
                 Ok(())
             }
-            KeyCode::Char(']') => {
-                if !self.preview_blocked("volume") {
-                    return self.change_volume(0.1);
-                }
-                Ok(())
-            }
-            KeyCode::Char('[') => {
-                if !self.preview_blocked("volume") {
-                    return self.change_volume(-0.1);
-                }
-                Ok(())
-            }
+            KeyCode::Char(']') => self.change_volume(0.1),
+            KeyCode::Char('[') => self.change_volume(-0.1),
             _ => Ok(()),
         }
+    }
+
+    fn handle_theme_key(&mut self, key: KeyEvent) -> Result<()> {
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') => {
+                self.theme_preview = None;
+                self.mode = Mode::Main;
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                move_selection(&mut self.theme_state, self.themes.len(), 1);
+                self.sync_theme_preview();
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                move_selection(&mut self.theme_state, self.themes.len(), -1);
+                self.sync_theme_preview();
+            }
+            KeyCode::Enter => self.apply_theme()?,
+            _ => {}
+        }
+        Ok(())
     }
 
     fn handle_device_key(&mut self, key: KeyEvent) -> Result<()> {
@@ -485,14 +499,30 @@ impl App {
         Ok(())
     }
 
-    fn cycle_theme(&mut self) -> Result<()> {
-        let next = self
-            .themes
-            .cycle(self.config.ui.theme.as_deref())
-            .to_owned();
-        self.config.ui.theme = Some(next.clone());
-        self.config.save(&self.config_path)?;
-        self.notify(format!("Theme: {next}"), NoticeLevel::Info);
+    fn open_theme_lab(&mut self) {
+        let name = self.themes.resolve(self.active_theme()).0;
+        self.theme_state.select(Some(self.themes.index_of(Some(name))));
+        self.theme_preview = Some(name.to_owned());
+        self.mode = Mode::Themes;
+    }
+
+    fn sync_theme_preview(&mut self) {
+        let index = self.theme_state.selected().unwrap_or_default();
+        self.theme_preview = Some(self.themes.name_at(index).to_owned());
+    }
+
+    fn apply_theme(&mut self) -> Result<()> {
+        let theme = self
+            .theme_preview
+            .take()
+            .unwrap_or_else(|| self.themes.resolve(self.active_theme()).0.to_owned());
+        if self.demo {
+            self.theme_override = Some(theme);
+        } else {
+            self.config.ui.theme = Some(theme);
+            self.config.save(&self.config_path)?;
+        }
+        self.mode = Mode::Main;
         Ok(())
     }
 
@@ -519,17 +549,6 @@ impl App {
         self.flash_seed ^= self.flash_seed << 17;
         let code = keys[(self.flash_seed % keys.len() as u64) as usize];
         self.key_monitor.simulate_press(code);
-    }
-
-    fn preview_blocked(&mut self, what: &str) -> bool {
-        if !self.demo {
-            return false;
-        }
-        self.notify(
-            format!("Preview mode: {what} is disabled."),
-            NoticeLevel::Warning,
-        );
-        true
     }
 
     fn persist_selection(&mut self) -> Result<()> {
