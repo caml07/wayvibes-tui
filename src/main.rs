@@ -7,6 +7,7 @@ mod key_monitor;
 mod keyboard_widget;
 mod process;
 mod soundpack;
+mod theme;
 mod ui;
 
 use std::{
