@@ -20,6 +20,7 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Main,
+    Themes,
     Devices,
     Outputs,
     Help,
@@ -59,6 +60,9 @@ pub struct App {
     pub last_flash: Option<Instant>,
     pub flash_seed: u64,
     pub themes: ThemeSet,
+    pub theme_state: ListState,
+    pub theme_preview: Option<String>,
+    pub theme_override: Option<String>,
     pub config_path: PathBuf,
     pub soundpacks: Vec<Soundpack>,
     pub pack_state: ListState,
@@ -112,6 +116,8 @@ impl App {
         output_state.select(Some(output_selection));
 
         let themes = ThemeSet::load(&config::themes_path());
+        let mut theme_state = ListState::default();
+        theme_state.select(Some(themes.index_of(config.ui.theme.as_deref())));
         let (_, theme_errors) = theme::load_user_themes(&config::themes_path());
         let startup_notice = (!theme_errors.is_empty()).then(|| {
             Notice::new(
@@ -126,6 +132,9 @@ impl App {
             last_flash: None,
             flash_seed: 0x2545F4914F6CDD1D,
             themes,
+            theme_state,
+            theme_preview: None,
+            theme_override: None,
             config_path,
             soundpacks,
             pack_state,
@@ -171,6 +180,7 @@ impl App {
 
         match self.mode {
             Mode::Main => self.handle_main_key(key),
+            Mode::Themes => Ok(()),
             Mode::Devices => self.handle_device_key(key),
             Mode::Outputs => self.handle_output_key(key),
             Mode::Help => {
@@ -596,6 +606,9 @@ mod tests {
             last_flash: None,
             flash_seed: 1,
             themes: ThemeSet::builtin(),
+            theme_state: ListState::default(),
+            theme_preview: None,
+            theme_override: None,
             config_path: PathBuf::from("/tmp/unused-wayvibes-tui-app-test.json"),
             soundpacks: Vec::new(),
             pack_state: ListState::default(),
@@ -617,18 +630,37 @@ mod tests {
     }
 
     #[test]
-    fn t_cycles_themes_and_persists_the_choice() -> Result<()> {
+    fn theme_lab_previews_applies_and_reverts() -> Result<()> {
         let mut app = test_app();
         app.handle_event(Event::Key(KeyEvent::new(
             KeyCode::Char('t'),
             KeyModifiers::NONE,
         )))?;
-        assert_eq!(app.config.ui.theme.as_deref(), Some("sampler-light"));
+        assert_eq!(app.mode, Mode::Themes);
+        assert_eq!(app.theme_preview.as_deref(), Some("sampler"));
+
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Down,
+            KeyModifiers::NONE,
+        )))?;
+        assert_eq!(app.theme_preview.as_deref(), Some("sampler-light"));
+
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)))?;
+        assert_eq!(app.mode, Mode::Main);
+        assert!(app.theme_preview.is_none());
+        assert!(app.config.ui.theme.is_none());
+
         app.handle_event(Event::Key(KeyEvent::new(
             KeyCode::Char('t'),
             KeyModifiers::NONE,
         )))?;
-        assert_eq!(app.config.ui.theme.as_deref(), Some("gruvbox"));
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Down,
+            KeyModifiers::NONE,
+        )))?;
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)))?;
+        assert_eq!(app.mode, Mode::Main);
+        assert_eq!(app.config.ui.theme.as_deref(), Some("sampler-light"));
         Ok(())
     }
 
@@ -645,21 +677,33 @@ mod tests {
     }
 
     #[test]
-    fn demo_blocks_mutating_actions_with_a_notice() -> Result<()> {
+    fn demo_gate_ignores_all_normal_terminal_binds() -> Result<()> {
         let mut app = test_app();
         app.demo = true;
-        for key in ['s', '[', ']', 'd', 'o'] {
+        for key in ['s', '[', ']', 'd', 'o', 'j', 'k', 'r'] {
             app.handle_event(Event::Key(KeyEvent::new(
                 KeyCode::Char(key),
                 KeyModifiers::NONE,
             )))?;
-            let notice = app.notice.as_ref().expect("blocked action explains itself");
-            assert!(
-                notice.text.contains("Preview"),
-                "action {key} should be blocked by a Preview notice"
-            );
-            app.notice = None;
+            assert!(app.notice.is_none(), "{key} must be silently ignored");
+            assert_eq!(app.mode, Mode::Main);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn entering_demo_cancels_a_pending_launch() -> Result<()> {
+        let mut app = test_app();
+        app.pending_launch = Some(LaunchSpec {
+            command: "wayvibes".into(),
+            soundpack: PathBuf::from("/tmp/pack"),
+            volume: 1.0,
+            input_device: "/dev/input/event0".into(),
+            output_sink: None,
+        });
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::ALT)))?;
+        assert!(app.demo);
+        assert!(app.pending_launch.is_none());
         Ok(())
     }
 

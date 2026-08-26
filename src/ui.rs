@@ -38,6 +38,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     match app.mode {
         Mode::Devices => render_device_drawer(frame, app, &palette),
         Mode::Outputs => render_output_drawer(frame, app, &palette),
+        Mode::Themes => {},
         Mode::Help => render_help_drawer(frame, &palette),
         Mode::Quit => render_quit(frame, &palette),
         Mode::Main => {}
@@ -499,6 +500,7 @@ fn render_footer(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
         Mode::Devices | Mode::Outputs => {
             vec![("J/K", "MOVE"), ("ENTER", "SELECT"), ("ESC", "CLOSE")]
         }
+        Mode::Themes => vec![],
         Mode::Help => vec![("ESC", "CLOSE")],
         Mode::Quit => vec![
             ("L", "LEAVE RUNNING"),
@@ -825,6 +827,9 @@ mod tests {
             last_flash: None,
             flash_seed: 1,
             themes: ThemeSet::builtin(),
+            theme_state: ListState::default(),
+            theme_preview: None,
+            theme_override: None,
             config_path: PathBuf::from("/tmp/unused-wayvibes-tui-test.json"),
             soundpacks: vec![Soundpack {
                 path: "/tmp/test-pack".into(),

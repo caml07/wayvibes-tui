@@ -349,6 +349,28 @@ impl ThemeSet {
             .map_or(0, |index| index);
         self.entries[(index + 1) % self.entries.len()].0
     }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn name_at(&self, index: usize) -> &'static str {
+        self.entries[index % self.entries.len()].0
+    }
+
+    pub fn index_of(&self, name: Option<&str>) -> usize {
+        self.entries
+            .iter()
+            .position(|(candidate, _, _)| Some(*candidate) == name)
+            .unwrap_or_default()
+    }
+
+    pub fn is_builtin(&self, name: &str) -> bool {
+        self.entries
+            .iter()
+            .find(|(candidate, _, _)| *candidate == name)
+            .is_some_and(|(_, _, builtin)| *builtin)
+    }
 }
 
 /// User-defined themes merged over the built-ins, parsed from
