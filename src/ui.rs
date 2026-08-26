@@ -13,7 +13,7 @@ use crate::{
 };
 
 pub fn render(frame: &mut Frame, app: &mut App) {
-    let palette = *app.themes.resolve(app.config.ui.theme.as_deref()).1;
+    let palette = *app.themes.resolve(app.active_theme()).1;
     let area = frame.area();
     frame.render_widget(
         Block::default().style(Style::new().bg(palette.background).fg(palette.text)),
@@ -38,7 +38,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     match app.mode {
         Mode::Devices => render_device_drawer(frame, app, &palette),
         Mode::Outputs => render_output_drawer(frame, app, &palette),
-        Mode::Themes => {},
+        Mode::Themes => render_theme_lab(frame, app, &palette),
         Mode::Help => render_help_drawer(frame, &palette),
         Mode::Quit => render_quit(frame, &palette),
         Mode::Main => {}
@@ -64,35 +64,45 @@ fn render_header(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
             ),
             Span::styled(" WAYVIBES", Style::new().fg(palette.text).bold()),
             Span::styled(" / SAMPLER-01", Style::new().fg(palette.muted)),
-            Span::styled(
-                if app.demo { " · PREVIEW" } else { "" },
-                Style::new().fg(palette.accent).bold(),
-            ),
         ])),
         brand,
     );
 
-    let context_text = app
-        .selected_pack()
-        .map(|pack| pack.display_name.to_uppercase())
-        .unwrap_or_else(|| "NO PACK LOADED".into());
+    let context_text = if app.demo {
+        " PREVIEW MODE · CONTROLS LOCKED ".into()
+    } else {
+        app.selected_pack()
+            .map(|pack| pack.display_name.to_uppercase())
+            .unwrap_or_else(|| "NO PACK LOADED".into())
+    };
     frame.render_widget(
         Paragraph::new(context_text)
-            .style(Style::new().fg(palette.muted))
+            .style(if app.demo {
+                Style::new()
+                    .fg(palette.background)
+                    .bg(palette.accent)
+                    .bold()
+            } else {
+                Style::new().fg(palette.muted)
+            })
             .alignment(Alignment::Center),
         context,
     );
 
-    let (symbol, color) = match app.process.status_label() {
-        "RUNNING" => ("●", palette.success),
-        "STARTING" | "STOPPING" => ("◐", palette.accent),
-        "FAILED" => ("●", palette.danger),
-        _ => ("○", palette.muted),
+    let (symbol, label, color) = if app.demo {
+        ("■", "SAFE", palette.accent)
+    } else {
+        match app.process.status_label() {
+            "RUNNING" => ("●", "RUNNING", palette.success),
+            "STARTING" | "STOPPING" => ("◐", app.process.status_label(), palette.accent),
+            "FAILED" => ("●", "FAILED", palette.danger),
+            _ => ("○", app.process.status_label(), palette.muted),
+        }
     };
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(format!("{symbol} "), Style::new().fg(color).bold()),
-            Span::styled(app.process.status_label(), Style::new().fg(color).bold()),
+            Span::styled(label, Style::new().fg(color).bold()),
             Span::styled("  ", Style::new()),
         ]))
         .alignment(Alignment::Right),
@@ -442,7 +452,15 @@ fn render_fader(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
 }
 
 fn render_annunciator(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
-    let line = if let Some(notice) = &app.notice {
+    let line = if app.demo {
+        Line::from(vec![
+            Span::styled("■ PREVIEW MODE  ", Style::new().fg(palette.accent).bold()),
+            Span::styled(
+                "Typing lights the keybed only. Alt+P returns live controls.",
+                Style::new().fg(palette.text),
+            ),
+        ])
+    } else if let Some(notice) = &app.notice {
         let color = match notice.level {
             NoticeLevel::Info => palette.success,
             NoticeLevel::Warning => palette.accent,
@@ -481,6 +499,12 @@ fn render_annunciator(frame: &mut Frame, app: &App, palette: &Palette, area: Rec
 
 fn render_footer(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
     let hints = match app.mode {
+        Mode::Main if app.demo => vec![
+            ("ALT+P", "LIVE"),
+            ("T", "THEMES"),
+            ("?", "HELP"),
+            ("Q", "QUIT"),
+        ],
         Mode::Main => vec![
             ("ENTER", "APPLY"),
             (
@@ -500,7 +524,11 @@ fn render_footer(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
         Mode::Devices | Mode::Outputs => {
             vec![("J/K", "MOVE"), ("ENTER", "SELECT"), ("ESC", "CLOSE")]
         }
-        Mode::Themes => vec![],
+        Mode::Themes => vec![
+            ("J/K", "PREVIEW"),
+            ("ENTER", if app.demo { "SELECT" } else { "APPLY" }),
+            ("ESC", "REVERT"),
+        ],
         Mode::Help => vec![("ESC", "CLOSE")],
         Mode::Quit => vec![
             ("L", "LEAVE RUNNING"),
@@ -632,6 +660,91 @@ fn render_output_drawer(frame: &mut Frame, app: &mut App, palette: &Palette) {
         Paragraph::new("WayVibes needs native output-device support for guaranteed routing.")
             .style(Style::new().fg(palette.muted))
             .wrap(Wrap { trim: true }),
+        footer,
+    );
+}
+
+fn render_theme_lab(frame: &mut Frame, app: &mut App, palette: &Palette) {
+    let area = drawer_area(frame.area());
+    frame.render_widget(Clear, area);
+    let block = drawer_block(" THEME LAB / LIVE PREVIEW ", palette);
+    let inner = block.inner(area).inner(Margin::new(1, 1));
+    frame.render_widget(block, area);
+
+    let [summary, body, footer] = Layout::vertical([
+        Constraint::Length(3),
+        Constraint::Fill(1),
+        Constraint::Length(2),
+    ])
+    .areas(inner);
+    let name = app.themes.resolve(app.active_theme()).0;
+    let source = if app.themes.is_builtin(name) {
+        "BUILT-IN"
+    } else {
+        "CUSTOM"
+    };
+    frame.render_widget(
+        Paragraph::new(vec![
+            Line::styled(name.to_uppercase(), Style::new().fg(palette.accent).bold()),
+            Line::styled(source, Style::new().fg(palette.muted)),
+        ]),
+        summary,
+    );
+
+    let [list_area, preview] =
+        Layout::horizontal([Constraint::Length(21), Constraint::Fill(1)]).areas(body);
+    let items = (0..app.themes.len()).map(|index| {
+        let theme = app.themes.name_at(index);
+        let source = if app.themes.is_builtin(theme) {
+            ""
+        } else {
+            " +"
+        };
+        ListItem::new(Line::from(vec![
+            Span::styled(format!("{:02} ", index + 1), Style::new().fg(palette.dim)),
+            Span::styled(theme, Style::new().fg(palette.text)),
+            Span::styled(source, Style::new().fg(palette.accent)),
+        ]))
+    });
+    let list = List::new(items)
+        .highlight_symbol("▌")
+        .highlight_style(Style::new().fg(palette.text).bg(palette.accent_dim).bold());
+    frame.render_stateful_widget(list, list_area, &mut app.theme_state);
+
+    let chips = Line::from(vec![
+        Span::styled("  ■ ", Style::new().fg(palette.background)),
+        Span::styled("BASE  ", Style::new().fg(palette.muted)),
+        Span::styled("■ ", Style::new().fg(palette.surface)),
+        Span::styled("SURFACE  ", Style::new().fg(palette.muted)),
+        Span::styled("■ ", Style::new().fg(palette.text)),
+        Span::styled("TEXT", Style::new().fg(palette.muted)),
+    ]);
+    let signals = Line::from(vec![
+        Span::styled("■ ", Style::new().fg(palette.accent)),
+        Span::styled("ACCENT  ", Style::new().fg(palette.muted)),
+        Span::styled("■ ", Style::new().fg(palette.success)),
+        Span::styled("OK  ", Style::new().fg(palette.muted)),
+        Span::styled("■ ", Style::new().fg(palette.danger)),
+        Span::styled("ALERT", Style::new().fg(palette.muted)),
+    ]);
+    frame.render_widget(
+        Paragraph::new(vec![
+            Line::styled("SEMANTIC PALETTE", Style::new().fg(palette.text).bold()),
+            Line::raw(""),
+            chips,
+            signals,
+        ])
+        .wrap(Wrap { trim: true }),
+        preview.inner(Margin::new(1, 0)),
+    );
+    frame.render_widget(
+        Paragraph::new(if app.demo {
+            "Enter selects for this session. Esc reverts."
+        } else {
+            "Enter applies and saves. Esc reverts."
+        })
+        .style(Style::new().fg(palette.muted))
+        .wrap(Wrap { trim: true }),
         footer,
     );
 }
@@ -807,6 +920,24 @@ mod tests {
         terminal.draw(|frame| render(frame, &mut app)).unwrap();
         let content = buffer_text(terminal.backend());
         assert!(content.contains("CONTROL MANUAL"));
+
+        app.mode = Mode::Themes;
+        app.theme_preview = Some("sampler-light".into());
+        app.theme_state.select(Some(1));
+        terminal.draw(|frame| render(frame, &mut app)).unwrap();
+        let content = buffer_text(terminal.backend());
+        assert!(content.contains("THEME LAB"));
+        assert!(content.contains("SEMANTIC PALETTE"));
+        assert!(content.contains("sampler-light"));
+
+        app.mode = Mode::Main;
+        app.demo = true;
+        terminal.draw(|frame| render(frame, &mut app)).unwrap();
+        let content = buffer_text(terminal.backend());
+        assert!(content.contains("PREVIEW MODE"));
+        assert!(content.contains("CONTROLS LOCKED"));
+        assert!(content.contains("SAFE"));
+        assert!(content.contains("ALT+P"));
     }
 
     fn buffer_text(backend: &TestBackend) -> String {

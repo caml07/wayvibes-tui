@@ -501,7 +501,8 @@ impl App {
 
     fn open_theme_lab(&mut self) {
         let name = self.themes.resolve(self.active_theme()).0;
-        self.theme_state.select(Some(self.themes.index_of(Some(name))));
+        self.theme_state
+            .select(Some(self.themes.index_of(Some(name))));
         self.theme_preview = Some(name.to_owned());
         self.mode = Mode::Themes;
     }
@@ -658,10 +659,7 @@ mod tests {
         assert_eq!(app.mode, Mode::Themes);
         assert_eq!(app.theme_preview.as_deref(), Some("sampler"));
 
-        app.handle_event(Event::Key(KeyEvent::new(
-            KeyCode::Down,
-            KeyModifiers::NONE,
-        )))?;
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)))?;
         assert_eq!(app.theme_preview.as_deref(), Some("sampler-light"));
 
         app.handle_event(Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)))?;
@@ -673,11 +671,11 @@ mod tests {
             KeyCode::Char('t'),
             KeyModifiers::NONE,
         )))?;
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)))?;
         app.handle_event(Event::Key(KeyEvent::new(
-            KeyCode::Down,
+            KeyCode::Enter,
             KeyModifiers::NONE,
         )))?;
-        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)))?;
         assert_eq!(app.mode, Mode::Main);
         assert_eq!(app.config.ui.theme.as_deref(), Some("sampler-light"));
         Ok(())
@@ -720,9 +718,31 @@ mod tests {
             input_device: "/dev/input/event0".into(),
             output_sink: None,
         });
-        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::ALT)))?;
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('p'),
+            KeyModifiers::ALT,
+        )))?;
         assert!(app.demo);
         assert!(app.pending_launch.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn demo_theme_lab_selects_for_the_session_without_writing_config() -> Result<()> {
+        let mut app = test_app();
+        app.demo = true;
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('t'),
+            KeyModifiers::NONE,
+        )))?;
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE)))?;
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Enter,
+            KeyModifiers::NONE,
+        )))?;
+        assert_eq!(app.active_theme(), Some("sampler-light"));
+        assert!(app.config.ui.theme.is_none());
+        assert_eq!(app.mode, Mode::Main);
         Ok(())
     }
 

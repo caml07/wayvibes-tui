@@ -341,6 +341,7 @@ impl ThemeSet {
         })
     }
 
+    #[cfg(test)]
     pub fn cycle(&self, current: Option<&str>) -> &'static str {
         let index = self
             .entries
