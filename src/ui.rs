@@ -451,6 +451,13 @@ fn render_fader(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
     frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
+fn fader_fill(volume: f32, width: usize) -> Vec<&'static str> {
+    let position = ((volume.clamp(0.0, 10.0) / 10.0) * width as f32).round() as usize;
+    (0..width)
+        .map(|index| if index < position { "━" } else { "─" })
+        .collect()
+}
+
 fn render_annunciator(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
     let line = if app.demo {
         Line::from(vec![
@@ -938,6 +945,12 @@ mod tests {
         assert!(content.contains("CONTROLS LOCKED"));
         assert!(content.contains("SAFE"));
         assert!(content.contains("ALT+P"));
+    }
+
+    #[test]
+    fn fader_distinguishes_consecutive_tenths() {
+        assert_ne!(fader_fill(3.3, 20), fader_fill(3.4, 20));
+        assert_ne!(fader_fill(3.3, 12), fader_fill(3.4, 12));
     }
 
     fn buffer_text(backend: &TestBackend) -> String {

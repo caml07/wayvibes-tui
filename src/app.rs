@@ -728,6 +728,23 @@ mod tests {
     }
 
     #[test]
+    fn preview_quit_modal_allows_explicit_leave_or_stop() -> Result<()> {
+        let mut leave = test_app();
+        leave.demo = true;
+        leave.mode = Mode::Quit;
+        leave.handle_event(Event::Key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::NONE)))?;
+        assert!(leave.should_quit);
+
+        let mut stop = test_app();
+        stop.demo = true;
+        stop.mode = Mode::Quit;
+        stop.handle_event(Event::Key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE)))?;
+        assert!(stop.quit_after_stop);
+        assert_eq!(stop.mode, Mode::Main);
+        Ok(())
+    }
+
+    #[test]
     fn demo_theme_lab_selects_for_the_session_without_writing_config() -> Result<()> {
         let mut app = test_app();
         app.demo = true;
