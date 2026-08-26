@@ -1,0 +1,38 @@
+# Maintainer: caml07 <https://github.com/caml07>
+
+pkgname=wayvibes-tui
+pkgver=0.3.1
+pkgrel=1
+pkgdesc="Terminal interface for WayVibes - browse soundpacks, manage devices, supervise playback"
+arch=('x86_64')
+url="https://github.com/caml07/wayvibes-tui"
+license=('MIT')
+depends=('wayvibes-git')
+optdepends=('libpulse: audio sink discovery via pactl')
+makedepends=('cargo')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/caml07/wayvibes-tui/archive/refs/tags/v$pkgver.tar.gz")
+b2sums=('02d32b3e88f7c869f2432b4f47832eaadd4a6802c106b73c0e6e904053dc9470ed1c124ec94cc44f9f0f985c5e2faab2ce2f31f1760bc58aecd28b59bea97ece')
+
+prepare() {
+    export RUSTUP_TOOLCHAIN=stable
+    cd "$pkgname-$pkgver"
+    cargo fetch --locked
+}
+
+build() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+    cargo build --frozen --release
+}
+
+check() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable
+    cargo test --frozen
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    install -Dm0755 -t "$pkgdir/usr/bin/" "target/release/$pkgname"
+    install -Dm0644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
