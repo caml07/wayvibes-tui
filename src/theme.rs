@@ -269,14 +269,75 @@ impl From<&Palette> for KeyboardStyles {
     }
 }
 
-use std::path::Path;
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::Path,
+};
+
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct PaletteFile {
+    background: Option<String>,
+    surface: Option<String>,
+    raised: Option<String>,
+    well: Option<String>,
+    text: Option<String>,
+    accent: Option<String>,
+    #[serde(rename = "accent_dim")]
+    accent_dim_file: Option<String>,
+    success: Option<String>,
+    danger: Option<String>,
+    border: Option<String>,
+    muted: Option<String>,
+    dim: Option<String>,
+}
+
+impl PaletteFile {
+    fn into_palette(self) -> Result<Palette, String> {
+        let field = |value: Option<String>, name: &str| {
+            value
+                .as_deref()
+                .and_then(parse_hex)
+                .ok_or_else(|| format!("invalid or missing `{name}`"))
+        };
+        Ok(Palette {
+            background: field(self.background, "background")?,
+            surface: field(self.surface, "surface")?,
+            raised: field(self.raised, "raised")?,
+            well: field(self.well, "well")?,
+            text: field(self.text, "text")?,
+            accent: field(self.accent, "accent")?,
+            accent_dim: field(self.accent_dim_file, "accent_dim")?,
+            success: field(self.success, "success")?,
+            danger: field(self.danger, "danger")?,
+            border: field(self.border, "border")?,
+            muted: field(self.muted, "muted")?,
+            dim: field(self.dim, "dim")?,
+        })
+    }
+}
 
 /// User-defined themes merged over the built-ins, parsed from
 /// `$XDG_CONFIG_HOME/wayvibes-tui/themes.json`:
 /// `{ "name": { "background": "#151412", ... } }`.
 pub fn load_user_themes(path: &Path) -> (Vec<(String, Palette)>, Vec<String>) {
-    let _ = path;
-    (Vec::new(), Vec::new())
+    let Ok(raw) = fs::read_to_string(path) else {
+        return (Vec::new(), Vec::new());
+    };
+    let Ok(entries) = serde_json::from_str::<BTreeMap<String, PaletteFile>>(&raw) else {
+        return (Vec::new(), vec!["themes.json is not a valid theme object".into()]);
+    };
+    let mut themes = Vec::new();
+    let mut errors = Vec::new();
+    for (name, file) in entries {
+        match file.into_palette() {
+            Ok(palette) => themes.push((name, palette)),
+            Err(reason) => errors.push(format!("{name}: {reason}")),
+        }
+    }
+    (themes, errors)
 }
 
 fn parse_hex(value: &str) -> Option<Color> {
