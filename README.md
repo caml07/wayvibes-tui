@@ -11,11 +11,7 @@ Browse soundpacks, inspect their key mappings, route keyboard/audio devices, and
 
 ## Demo
 
-<video src="docs/demo.mp4" controls muted loop>
-  <a href="docs/demo.mp4">Watch the wayvibes-tui demo</a>
-</video>
-
-[Download the demo video](docs/demo.mp4)
+https://github.com/user-attachments/assets/62ef0604-d102-434b-a7e6-67cf8674f2fa
 
 The deprecated Python/Textual implementation remains available in the [`legacy-python`](https://github.com/caml07/wayvibes-tui/tree/legacy-python) branch.
 
