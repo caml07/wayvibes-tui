@@ -1,4 +1,7 @@
-use std::{path::PathBuf, time::Instant};
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Result, bail};
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -53,6 +56,8 @@ impl Notice {
 pub struct App {
     pub config: Config,
     pub demo: bool,
+    pub last_flash: Option<Instant>,
+    pub flash_seed: u64,
     pub themes: ThemeSet,
     pub config_path: PathBuf,
     pub soundpacks: Vec<Soundpack>,
@@ -118,6 +123,8 @@ impl App {
         Ok(Self {
             config,
             demo,
+            last_flash: None,
+            flash_seed: 0x2545F4914F6CDD1D,
             themes,
             config_path,
             soundpacks,
@@ -149,6 +156,18 @@ impl App {
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
             return self.request_quit();
         }
+        if key.modifiers.contains(KeyModifiers::ALT) && key.code == KeyCode::Char('p') {
+            self.demo = !self.demo;
+            self.notify(
+                if self.demo {
+                    "Preview on: keys only light up the deck."
+                } else {
+                    "Preview off: controls are live again."
+                },
+                NoticeLevel::Info,
+            );
+            return Ok(());
+        }
 
         match self.mode {
             Mode::Main => self.handle_main_key(key),
@@ -167,8 +186,13 @@ impl App {
         }
     }
 
+    const FLASH_INTERVAL: Duration = Duration::from_millis(400);
+
     pub fn tick(&mut self) -> Result<()> {
         self.key_monitor.poll();
+        if self.demo && !self.key_monitor.has_seen_input() && self.flash_due() {
+            self.flash_a_mapped_key();
+        }
         self.process.tick()?;
         if self.notice.as_ref().is_some_and(Notice::expired) {
             self.notice = None;
@@ -247,14 +271,30 @@ impl App {
                 move_selection(&mut self.pack_state, self.soundpacks.len(), -1);
                 self.persist_selection()
             }
-            KeyCode::Enter => self.apply_selection(),
-            KeyCode::Char('s') => self.toggle_process(),
+            KeyCode::Enter => {
+                if !self.preview_blocked("apply") {
+                    self.apply_selection()
+                } else {
+                    Ok(())
+                }
+            }
+            KeyCode::Char('s') => {
+                if !self.preview_blocked("start and stop") {
+                    self.toggle_process()
+                } else {
+                    Ok(())
+                }
+            }
             KeyCode::Char('d') => {
-                self.mode = Mode::Devices;
+                if !self.preview_blocked("input routing") {
+                    self.mode = Mode::Devices;
+                }
                 Ok(())
             }
             KeyCode::Char('o') => {
-                self.mode = Mode::Outputs;
+                if !self.preview_blocked("output routing") {
+                    self.mode = Mode::Outputs;
+                }
                 Ok(())
             }
             KeyCode::Char('t') => self.cycle_theme(),
@@ -262,8 +302,18 @@ impl App {
                 self.refresh();
                 Ok(())
             }
-            KeyCode::Char(']') => self.change_volume(0.1),
-            KeyCode::Char('[') => self.change_volume(-0.1),
+            KeyCode::Char(']') => {
+                if !self.preview_blocked("volume") {
+                    return self.change_volume(0.1);
+                }
+                Ok(())
+            }
+            KeyCode::Char('[') => {
+                if !self.preview_blocked("volume") {
+                    return self.change_volume(-0.1);
+                }
+                Ok(())
+            }
             _ => Ok(()),
         }
     }
@@ -278,6 +328,13 @@ impl App {
                 move_selection(&mut self.device_state, self.devices.len(), -1)
             }
             KeyCode::Enter => {
+                if self.demo {
+                    self.notify(
+                        "Preview mode: input routing is disabled.",
+                        NoticeLevel::Warning,
+                    );
+                    return Ok(());
+                }
                 let device = self
                     .device_state
                     .selected()
@@ -309,6 +366,13 @@ impl App {
                 move_selection(&mut self.output_state, self.outputs.len(), -1)
             }
             KeyCode::Enter => {
+                if self.demo {
+                    self.notify(
+                        "Preview mode: output routing is disabled.",
+                        NoticeLevel::Warning,
+                    );
+                    return Ok(());
+                }
                 let sink = self
                     .output_state
                     .selected()
@@ -422,7 +486,46 @@ impl App {
         Ok(())
     }
 
+    fn flash_due(&mut self) -> bool {
+        match self.last_flash {
+            Some(seen) if seen.elapsed() < Self::FLASH_INTERVAL => false,
+            _ => {
+                self.last_flash = Some(Instant::now());
+                true
+            }
+        }
+    }
+
+    fn flash_a_mapped_key(&mut self) {
+        let Some(keys) = self
+            .selected_pack()
+            .map(|pack| pack.mapped_keys.iter().copied().collect::<Vec<_>>())
+            .filter(|keys| !keys.is_empty())
+        else {
+            return;
+        };
+        self.flash_seed ^= self.flash_seed << 13;
+        self.flash_seed ^= self.flash_seed >> 7;
+        self.flash_seed ^= self.flash_seed << 17;
+        let code = keys[(self.flash_seed % keys.len() as u64) as usize];
+        self.key_monitor.simulate_press(code);
+    }
+
+    fn preview_blocked(&mut self, what: &str) -> bool {
+        if !self.demo {
+            return false;
+        }
+        self.notify(
+            format!("Preview mode: {what} is disabled."),
+            NoticeLevel::Warning,
+        );
+        true
+    }
+
     fn persist_selection(&mut self) -> Result<()> {
+        if self.demo {
+            return Ok(());
+        }
         self.config.ui.selected_soundpack =
             self.selected_pack().map(|pack| pack.directory_name.clone());
         self.config.save(&self.config_path)
@@ -490,6 +593,8 @@ mod tests {
         App {
             config: Config::default(),
             demo: false,
+            last_flash: None,
+            flash_seed: 1,
             themes: ThemeSet::builtin(),
             config_path: PathBuf::from("/tmp/unused-wayvibes-tui-app-test.json"),
             soundpacks: Vec::new(),
@@ -544,7 +649,10 @@ mod tests {
         let mut app = test_app();
         app.demo = true;
         for key in ['s', '[', ']', 'd', 'o'] {
-            app.handle_event(Event::Key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE)))?;
+            app.handle_event(Event::Key(KeyEvent::new(
+                KeyCode::Char(key),
+                KeyModifiers::NONE,
+            )))?;
             let notice = app.notice.as_ref().expect("blocked action explains itself");
             assert!(
                 notice.text.contains("Preview"),
@@ -564,7 +672,10 @@ mod tests {
         let mut app = test_app();
         app.config_path = path.clone();
         app.demo = true;
-        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE)))?;
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('j'),
+            KeyModifiers::NONE,
+        )))?;
         assert!(!path.exists(), "preview navigation must not write config");
         Ok(())
     }

@@ -63,6 +63,10 @@ fn render_header(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
             ),
             Span::styled(" WAYVIBES", Style::new().fg(palette.text).bold()),
             Span::styled(" / SAMPLER-01", Style::new().fg(palette.muted)),
+            Span::styled(
+                if app.demo { " · PREVIEW" } else { "" },
+                Style::new().fg(palette.accent).bold(),
+            ),
         ])),
         brand,
     );
@@ -488,6 +492,7 @@ fn render_footer(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
             ),
             ("D", "INPUT"),
             ("T", "THEME"),
+            ("ALT+P", if app.demo { "LIVE" } else { "PREVIEW" }),
             ("O", "OUTPUT"),
             ("?", "MORE"),
         ],
@@ -817,6 +822,8 @@ mod tests {
         App {
             config: Config::default(),
             demo: false,
+            last_flash: None,
+            flash_seed: 1,
             themes: ThemeSet::builtin(),
             config_path: PathBuf::from("/tmp/unused-wayvibes-tui-test.json"),
             soundpacks: vec![Soundpack {

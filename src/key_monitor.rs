@@ -41,11 +41,14 @@ impl KeyMonitor {
     }
 
     pub fn has_seen_input(&self) -> bool {
-        false
+        self.has_seen_input
     }
 
+    /// Lights a keycap without touching device state; used by preview mode.
     pub fn simulate_press(&mut self, code: u16) {
-        let _ = code;
+        let now = Instant::now();
+        self.recent.insert(code, now);
+        self.last_key = Some(code);
     }
 
     pub fn bind(&mut self, selected: Option<&InputDevice>) {
@@ -136,6 +139,7 @@ impl KeyMonitor {
                 self.pressed.remove(&code);
             }
             1 | 2 => {
+                self.has_seen_input = true;
                 self.pressed.insert(code);
                 self.recent.insert(code, now);
                 self.last_key = Some(code);

@@ -30,7 +30,7 @@ fn main() -> Result<()> {
     if std::env::args().any(|argument| matches!(argument.as_str(), "--help" | "-h")) {
         println!("wayvibes-tui {}", env!("CARGO_PKG_VERSION"));
         println!(
-            "\nUsage: wayvibes-tui [--diagnose]\n\n  --diagnose  Print a non-interactive compatibility report"
+            "\nUsage: wayvibes-tui [--demo] [--diagnose]\n\n  --demo      Open in preview mode: typing only lights up the deck\n  --diagnose  Print a non-interactive compatibility report"
         );
         return Ok(());
     }
