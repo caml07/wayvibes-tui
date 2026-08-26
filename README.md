@@ -9,6 +9,14 @@ A native Linux terminal interface for [WayVibes](https://github.com/sahaj-b/wayv
 
 Browse soundpacks, inspect their key mappings, route keyboard/audio devices, and supervise WayVibes from a responsive sampler-deck interface. Real evdev key presses light up the rendered keyboard without grabbing the device or storing key history.
 
+## Demo
+
+<video src="docs/demo.mp4" controls muted loop>
+  <a href="docs/demo.mp4">Watch the wayvibes-tui demo</a>
+</video>
+
+[Download the demo video](docs/demo.mp4)
+
 The deprecated Python/Textual implementation remains available in the [`legacy-python`](https://github.com/caml07/wayvibes-tui/tree/legacy-python) branch.
 
 ## Features
@@ -20,6 +28,8 @@ The deprecated Python/Textual implementation remains available in the [`legacy-p
 - Correct WayVibes keyboard configuration by evdev name or stable path.
 - Start, stop, restart, process reattachment, and actionable logs.
 - Responsive layouts and keyboard-first controls.
+- Twelve built-in dark/light palettes plus user-defined JSON themes.
+- Safe preview mode for testing the live keybed without triggering controls.
 - PulseAudio/PipeWire sink discovery with a best-effort `PULSE_SINK` override.
 - Non-interactive compatibility report for support requests.
 
