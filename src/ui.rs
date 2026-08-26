@@ -9,12 +9,11 @@ use ratatui::{
 use crate::{
     app::{App, Mode, NoticeLevel},
     keyboard_widget::{KeyboardDeck, KeyboardStyles, key_label},
-    theme::{self, Palette},
+    theme::Palette,
 };
 
-
 pub fn render(frame: &mut Frame, app: &mut App) {
-    let (_, palette) = theme::resolve(app.config.ui.theme.as_deref());
+    let palette = *app.themes.resolve(app.config.ui.theme.as_deref()).1;
     let area = frame.area();
     frame.render_widget(
         Block::default().style(Style::new().bg(palette.background).fg(palette.text)),
@@ -22,7 +21,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     );
 
     if area.width < 52 || area.height < 15 {
-        render_too_small(frame, palette, area);
+        render_too_small(frame, &palette, area);
         return;
     }
 
@@ -32,15 +31,15 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         Constraint::Length(2),
     ])
     .areas(area);
-    render_header(frame, app, palette, header);
-    render_chassis(frame, app, palette, chassis);
-    render_footer(frame, app, palette, footer);
+    render_header(frame, app, &palette, header);
+    render_chassis(frame, app, &palette, chassis);
+    render_footer(frame, app, &palette, footer);
 
     match app.mode {
-        Mode::Devices => render_device_drawer(frame, app, palette),
-        Mode::Outputs => render_output_drawer(frame, app, palette),
-        Mode::Help => render_help_drawer(frame, palette),
-        Mode::Quit => render_quit(frame, palette),
+        Mode::Devices => render_device_drawer(frame, app, &palette),
+        Mode::Outputs => render_output_drawer(frame, app, &palette),
+        Mode::Help => render_help_drawer(frame, &palette),
+        Mode::Quit => render_quit(frame, &palette),
         Mode::Main => {}
     }
 }
@@ -55,7 +54,13 @@ fn render_header(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
 
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled(" 󰌌 ", Style::new().fg(palette.background).bg(palette.accent).bold()),
+            Span::styled(
+                " 󰌌 ",
+                Style::new()
+                    .fg(palette.background)
+                    .bg(palette.accent)
+                    .bold(),
+            ),
             Span::styled(" WAYVIBES", Style::new().fg(palette.text).bold()),
             Span::styled(" / SAMPLER-01", Style::new().fg(palette.muted)),
         ])),
@@ -204,7 +209,10 @@ fn render_deck(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled("PRESET ", Style::new().fg(palette.muted)),
-            Span::styled(format!("{preset_number:02}"), Style::new().fg(palette.accent).bold()),
+            Span::styled(
+                format!("{preset_number:02}"),
+                Style::new().fg(palette.accent).bold(),
+            ),
         ])),
         preset,
     );
@@ -279,7 +287,13 @@ fn render_deck(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
             Span::styled("   LAST ", Style::new().fg(palette.muted)),
             Span::styled(
                 last_key,
-                Style::new().fg(if mapped { palette.accent } else { palette.muted }).bold(),
+                Style::new()
+                    .fg(if mapped {
+                        palette.accent
+                    } else {
+                        palette.muted
+                    })
+                    .bold(),
             ),
             Span::styled(
                 format!("   {:03} MAPPED", pack.key_count),
@@ -391,7 +405,10 @@ fn render_fader(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
         .map(|volume| ((volume / 10.0) * (bar_width.saturating_sub(1)) as f32).round() as usize);
     let mut spans = vec![
         Span::styled("󰕾 VOL ", Style::new().fg(palette.muted)),
-        Span::styled(format!("{desired:04.1}  "), Style::new().fg(palette.accent).bold()),
+        Span::styled(
+            format!("{desired:04.1}  "),
+            Style::new().fg(palette.accent).bold(),
+        ),
     ];
     for position in 0..bar_width {
         let (symbol, style) = if active_position == Some(position) {
@@ -404,9 +421,15 @@ fn render_fader(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
         spans.push(Span::styled(symbol, style));
     }
     if app.has_pending_changes() {
-        spans.push(Span::styled("  PENDING", Style::new().fg(palette.accent).bold()));
+        spans.push(Span::styled(
+            "  PENDING",
+            Style::new().fg(palette.accent).bold(),
+        ));
     } else if app.process.is_running() {
-        spans.push(Span::styled("  ACTIVE", Style::new().fg(palette.success).bold()));
+        spans.push(Span::styled(
+            "  ACTIVE",
+            Style::new().fg(palette.success).bold(),
+        ));
     } else {
         spans.push(Span::styled("  READY", Style::new().fg(palette.muted)));
     }
@@ -464,6 +487,7 @@ fn render_footer(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
                 },
             ),
             ("D", "INPUT"),
+            ("T", "THEME"),
             ("O", "OUTPUT"),
             ("?", "MORE"),
         ],
@@ -486,7 +510,10 @@ fn render_footer(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
             format!(" {key} "),
             Style::new().fg(palette.background).bg(palette.text).bold(),
         ));
-        spans.push(Span::styled(format!(" {action}"), Style::new().fg(palette.muted)));
+        spans.push(Span::styled(
+            format!(" {action}"),
+            Style::new().fg(palette.muted),
+        ));
     }
     frame.render_widget(
         Paragraph::new(Line::from(spans)).alignment(Alignment::Center),
@@ -508,7 +535,10 @@ fn render_device_drawer(frame: &mut Frame, app: &mut App, palette: &Palette) {
     .areas(inner);
     frame.render_widget(
         Paragraph::new(vec![
-            Line::styled("SELECT EVDEV SOURCE", Style::new().fg(palette.accent).bold()),
+            Line::styled(
+                "SELECT EVDEV SOURCE",
+                Style::new().fg(palette.accent).bold(),
+            ),
             Line::styled(
                 format!(
                     "{} readable / {} inaccessible",
@@ -525,7 +555,11 @@ fn render_device_drawer(frame: &mut Frame, app: &mut App, palette: &Palette) {
         ListItem::new(Line::from(vec![
             Span::styled(
                 if selected { "● " } else { "○ " },
-                Style::new().fg(if selected { palette.success } else { palette.dim }),
+                Style::new().fg(if selected {
+                    palette.success
+                } else {
+                    palette.dim
+                }),
             ),
             Span::raw(device.display_name()),
         ]))
@@ -556,8 +590,14 @@ fn render_output_drawer(frame: &mut Frame, app: &mut App, palette: &Palette) {
     .areas(inner);
     frame.render_widget(
         Paragraph::new(vec![
-            Line::styled("PULSE / PIPEWIRE SINK", Style::new().fg(palette.accent).bold()),
-            Line::styled("Best-effort PULSE_SINK override", Style::new().fg(palette.muted)),
+            Line::styled(
+                "PULSE / PIPEWIRE SINK",
+                Style::new().fg(palette.accent).bold(),
+            ),
+            Line::styled(
+                "Best-effort PULSE_SINK override",
+                Style::new().fg(palette.muted),
+            ),
         ]),
         summary,
     );
@@ -567,7 +607,11 @@ fn render_output_drawer(frame: &mut Frame, app: &mut App, palette: &Palette) {
         ListItem::new(Line::from(vec![
             Span::styled(
                 if configured { "● " } else { "○ " },
-                Style::new().fg(if configured { palette.success } else { palette.dim }),
+                Style::new().fg(if configured {
+                    palette.success
+                } else {
+                    palette.dim
+                }),
             ),
             Span::raw(&sink.description),
             Span::styled(suffix, Style::new().fg(palette.muted)),
@@ -598,6 +642,11 @@ fn render_help_drawer(frame: &mut Frame, palette: &Palette) {
         help_line("[ ]", "Volume down / up", palette),
         help_line("D", "Route keyboard input", palette),
         help_line("O", "Route audio output", palette),
+        help_line(
+            "T",
+            "Cycle deck theme; custom palettes live in themes.json",
+            palette,
+        ),
         help_line("R", "Refresh hardware and packs", palette),
         help_line("Q", "Quit with process choice", palette),
         Line::raw(""),
@@ -625,7 +674,10 @@ fn render_quit(frame: &mut Frame, palette: &Palette) {
     frame.render_widget(
         Paragraph::new(vec![
             Line::raw(""),
-            Line::styled("WayVibes is still running", Style::new().fg(palette.text).bold()),
+            Line::styled(
+                "WayVibes is still running",
+                Style::new().fg(palette.text).bold(),
+            ),
             Line::raw(""),
             Line::from("[L] Leave running     [S] Stop + quit"),
             Line::styled("[Esc] Return to deck", Style::new().fg(palette.muted)),
@@ -640,8 +692,14 @@ fn render_too_small(frame: &mut Frame, palette: &Palette, area: Rect) {
     frame.render_widget(
         Paragraph::new(vec![
             Line::styled("󰌌 WAYVIBES", Style::new().fg(palette.accent).bold()),
-            Line::raw("Terminal too small for the sampler deck"),
-            Line::styled("Minimum: 52 columns x 15 rows", Style::new().fg(palette.muted)),
+            Line::styled(
+                "Terminal too small for the sampler deck",
+                Style::new().fg(palette.text),
+            ),
+            Line::styled(
+                "Minimum: 52 columns x 15 rows",
+                Style::new().fg(palette.muted),
+            ),
         ])
         .alignment(Alignment::Center),
         area,
@@ -706,6 +764,7 @@ mod tests {
     use super::*;
     use crate::{
         config::Config, key_monitor::KeyMonitor, process::ProcessManager, soundpack::Soundpack,
+        theme::ThemeSet,
     };
 
     #[test]
@@ -757,6 +816,7 @@ mod tests {
         pack_state.select(Some(0));
         App {
             config: Config::default(),
+            themes: ThemeSet::builtin(),
             config_path: PathBuf::from("/tmp/unused-wayvibes-tui-test.json"),
             soundpacks: vec![Soundpack {
                 path: "/tmp/test-pack".into(),

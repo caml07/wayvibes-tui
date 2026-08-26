@@ -6,11 +6,12 @@ use ratatui::widgets::ListState;
 
 use crate::{
     audio::{self, OutputSink},
-    config::Config,
+    config::{self, Config},
     device::{self, InputDevice},
     key_monitor::KeyMonitor,
     process::{LaunchSpec, ProcessManager},
     soundpack::{self, Soundpack},
+    theme::{self, ThemeSet},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +52,7 @@ impl Notice {
 
 pub struct App {
     pub config: Config,
+    pub themes: ThemeSet,
     pub config_path: PathBuf,
     pub soundpacks: Vec<Soundpack>,
     pub pack_state: ListState,
@@ -103,8 +105,18 @@ impl App {
             .unwrap_or(0);
         output_state.select(Some(output_selection));
 
+        let themes = ThemeSet::load(&config::themes_path());
+        let (_, theme_errors) = theme::load_user_themes(&config::themes_path());
+        let startup_notice = (!theme_errors.is_empty()).then(|| {
+            Notice::new(
+                format!("Custom themes skipped: {}", theme_errors.join("; ")),
+                NoticeLevel::Warning,
+            )
+        });
+
         Ok(Self {
             config,
+            themes,
             config_path,
             soundpacks,
             pack_state,
@@ -118,7 +130,7 @@ impl App {
             output_state,
             mode: Mode::Main,
             process,
-            notice: None,
+            notice: startup_notice,
             pending_launch: None,
             quit_after_stop: false,
             should_quit: false,
@@ -243,6 +255,7 @@ impl App {
                 self.mode = Mode::Outputs;
                 Ok(())
             }
+            KeyCode::Char('t') => self.cycle_theme(),
             KeyCode::Char('r') => {
                 self.refresh();
                 Ok(())
@@ -396,6 +409,17 @@ impl App {
         Ok(())
     }
 
+    fn cycle_theme(&mut self) -> Result<()> {
+        let next = self
+            .themes
+            .cycle(self.config.ui.theme.as_deref())
+            .to_owned();
+        self.config.ui.theme = Some(next.clone());
+        self.config.save(&self.config_path)?;
+        self.notify(format!("Theme: {next}"), NoticeLevel::Info);
+        Ok(())
+    }
+
     fn persist_selection(&mut self) -> Result<()> {
         self.config.ui.selected_soundpack =
             self.selected_pack().map(|pack| pack.directory_name.clone());
@@ -449,4 +473,54 @@ fn move_selection(state: &mut ListState, length: usize, direction: isize) {
         current - 1
     };
     state.select(Some(next));
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use ratatui::widgets::ListState;
+
+    use super::*;
+    use crate::{config::Config, key_monitor::KeyMonitor, process::ProcessManager};
+
+    fn test_app() -> App {
+        App {
+            config: Config::default(),
+            themes: ThemeSet::builtin(),
+            config_path: PathBuf::from("/tmp/unused-wayvibes-tui-app-test.json"),
+            soundpacks: Vec::new(),
+            pack_state: ListState::default(),
+            devices: Vec::new(),
+            device_state: ListState::default(),
+            inaccessible_devices: 0,
+            selected_device: String::new(),
+            device_ready: true,
+            key_monitor: KeyMonitor::disconnected(),
+            outputs: Vec::new(),
+            output_state: ListState::default(),
+            mode: Mode::Main,
+            process: ProcessManager::empty(),
+            notice: None,
+            pending_launch: None,
+            quit_after_stop: false,
+            should_quit: false,
+        }
+    }
+
+    #[test]
+    fn t_cycles_themes_and_persists_the_choice() -> Result<()> {
+        let mut app = test_app();
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('t'),
+            KeyModifiers::NONE,
+        )))?;
+        assert_eq!(app.config.ui.theme.as_deref(), Some("sampler-light"));
+        app.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('t'),
+            KeyModifiers::NONE,
+        )))?;
+        assert_eq!(app.config.ui.theme.as_deref(), Some("gruvbox"));
+        Ok(())
+    }
 }

@@ -136,6 +136,10 @@ fn config_path() -> PathBuf {
     config_home().join("wayvibes-tui/config.json")
 }
 
+pub fn themes_path() -> PathBuf {
+    config_home().join("wayvibes-tui/themes.json")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

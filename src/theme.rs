@@ -227,19 +227,6 @@ pub const THEMES: &[(&str, Palette)] = &[
     ),
 ];
 
-pub fn resolve(name: Option<&str>) -> (&'static str, &'static Palette) {
-    let found = name.and_then(|name| THEMES.iter().find(|(candidate, _)| *candidate == name));
-    found.map_or((DEFAULT_THEME, &THEMES[0].1), |entry| (&entry.0, &entry.1))
-}
-
-pub fn cycle(current: Option<&str>) -> &'static str {
-    let index = current
-        .and_then(|name| THEMES.iter().position(|(candidate, _)| *candidate == name))
-        .map_or(0, |index| index);
-    let next = (index + 1) % THEMES.len();
-    THEMES[next].0
-}
-
 impl From<&Palette> for KeyboardStyles {
     fn from(palette: &Palette) -> Self {
         Self {
@@ -269,11 +256,7 @@ impl From<&Palette> for KeyboardStyles {
     }
 }
 
-use std::{
-    collections::BTreeMap,
-    fs,
-    path::Path,
-};
+use std::{collections::BTreeMap, fs, path::Path};
 
 use serde::Deserialize;
 
@@ -343,6 +326,7 @@ impl ThemeSet {
         Self { entries }
     }
 
+    #[cfg(test)]
     pub fn builtin() -> Self {
         Self::load(Path::new("/nonexistent/themes.json"))
     }
@@ -365,17 +349,6 @@ impl ThemeSet {
             .map_or(0, |index| index);
         self.entries[(index + 1) % self.entries.len()].0
     }
-
-    pub fn is_custom(&self, name: Option<&str>) -> bool {
-        !self
-            .resolve(name)
-            .0
-            .is_empty()
-            && self
-                .entries
-                .iter()
-                .any(|(candidate, _, builtin)| Some(*candidate) == name && !*builtin)
-    }
 }
 
 /// User-defined themes merged over the built-ins, parsed from
@@ -385,7 +358,10 @@ pub fn load_user_themes(path: &Path) -> (Vec<(String, Palette)>, Vec<String>) {
         return (Vec::new(), Vec::new());
     };
     let Ok(entries) = serde_json::from_str::<BTreeMap<String, PaletteFile>>(&raw) else {
-        return (Vec::new(), vec!["themes.json is not a valid theme object".into()]);
+        return (
+            Vec::new(),
+            vec!["themes.json is not a valid theme object".into()],
+        );
     };
     let mut themes = Vec::new();
     let mut errors = Vec::new();
@@ -434,18 +410,20 @@ mod tests {
 
     #[test]
     fn unknown_names_fall_back_to_sampler() {
-        let (name, _) = resolve(Some("does-not-exist"));
-        let (fallback_name, _) = resolve(None);
+        let set = ThemeSet::builtin();
+        let (name, _) = set.resolve(Some("does-not-exist"));
+        let (fallback_name, _) = set.resolve(None);
         assert_eq!(name, "sampler");
         assert_eq!(fallback_name, "sampler");
     }
 
     #[test]
     fn cycling_walks_the_whole_registry_and_wraps() {
+        let set = ThemeSet::builtin();
         let mut current = Some(DEFAULT_THEME);
         let mut visited: Vec<&str> = Vec::new();
-        for _ in 0..THEMES.len() {
-            let next = cycle(current);
+        for _ in 0..set.entries.len() {
+            let next = set.cycle(current);
             visited.push(next);
             current = Some(next);
         }
@@ -537,8 +515,6 @@ mod tests {
         let (name, palette) = set.resolve(Some("midnight"));
         assert_eq!(name, "midnight");
         assert_eq!(palette.accent, Color::Rgb(122, 162, 247));
-        assert!(set.is_custom(Some("midnight")));
-        assert!(!set.is_custom(Some("sampler")));
         // cycling reaches the custom entry and wraps back to the first builtin
         let mut current = Some("everforest");
         let mut seen = Vec::new();
