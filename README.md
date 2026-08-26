@@ -110,9 +110,21 @@ The default soundpack directory is `~/wayvibes/soundpacks`, which is populated b
 | `[` / `]` | Change desired volume |
 | `d` | Select keyboard input |
 | `o` | Select audio output override |
+| `t` | Open Theme Lab; preview with `j`/`k`, `Enter` applies, `Esc` reverts |
+| `Alt+P` | Toggle preview mode (all normal controls are locked) |
 | `r` | Refresh devices and soundpacks |
 | `?` | Open control manual |
 | `q` | Quit safely; choose whether WayVibes stays running |
+
+## Themes
+
+Theme Lab ships with Sampler, Gruvbox, Tokyo Night, Rosé Pine, Kanagawa, and Everforest, each with a light variant. The active palette previews before it is saved.
+
+Add or override themes in `$XDG_CONFIG_HOME/wayvibes-tui/themes.json` using twelve `#rrggbb` fields: `background`, `surface`, `raised`, `well`, `text`, `accent`, `accent_dim`, `success`, `danger`, `border`, `muted`, and `dim`.
+
+## Preview Mode
+
+Use `Alt+P` in the TUI or start with `wayvibes-tui --demo`. Preview locks all normal terminal controls, so you can type freely and see the evdev keybed glow without starting WayVibes or writing settings. Theme Lab selections made in preview last only for the current session.
 
 ## Manual Build
 
