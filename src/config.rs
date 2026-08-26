@@ -36,6 +36,7 @@ pub struct WayvibesConfig {
 #[serde(default)]
 pub struct UiConfig {
     pub selected_soundpack: Option<String>,
+    pub theme: Option<String>,
 }
 
 impl Default for Config {
