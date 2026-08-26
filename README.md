@@ -130,7 +130,28 @@ The default soundpack directory is `~/wayvibes/soundpacks`, which is populated b
 
 Theme Lab ships with Sampler, Gruvbox, Tokyo Night, Rosé Pine, Kanagawa, and Everforest, each with a light variant. The active palette previews before it is saved.
 
-Add or override themes in `$XDG_CONFIG_HOME/wayvibes-tui/themes.json` using twelve `#rrggbb` fields: `background`, `surface`, `raised`, `well`, `text`, `accent`, `accent_dim`, `success`, `danger`, `border`, `muted`, and `dim`.
+To add a theme, create `$XDG_CONFIG_HOME/wayvibes-tui/themes.json` (or `~/.config/wayvibes-tui/themes.json` when `XDG_CONFIG_HOME` is unset), then restart the TUI:
+
+```json
+{
+  "midnight-teal": {
+    "background": "#10191b",
+    "surface": "#172326",
+    "raised": "#213235",
+    "well": "#0b1214",
+    "text": "#d4e7e3",
+    "accent": "#55d6be",
+    "accent_dim": "#244a45",
+    "success": "#9fca72",
+    "danger": "#eb7a77",
+    "border": "#355456",
+    "muted": "#83a3a0",
+    "dim": "#587572"
+  }
+}
+```
+
+Every theme requires all twelve `#rrggbb` fields. Open Theme Lab with `t` and use `j`/`k` to preview it. A name matching a built-in theme overrides that palette. See [Themes](docs/THEMES.md) for the full reference.
 
 ## Preview Mode
 
@@ -218,3 +239,4 @@ Additional documentation:
 - [Installation](docs/INSTALLATION.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Themes](docs/THEMES.md)
