@@ -20,31 +20,224 @@ pub struct Palette {
 
 pub const DEFAULT_THEME: &str = "sampler";
 
-pub const THEMES: &[(&str, Palette)] = &[(
-    "sampler",
-    Palette {
-        background: Color::Rgb(21, 20, 18),
-        surface: Color::Rgb(28, 26, 23),
-        raised: Color::Rgb(39, 35, 30),
-        well: Color::Rgb(25, 23, 20),
-        text: Color::Rgb(216, 199, 163),
-        accent: Color::Rgb(225, 163, 59),
-        accent_dim: Color::Rgb(76, 54, 24),
-        success: Color::Rgb(145, 179, 107),
-        danger: Color::Rgb(217, 107, 95),
-        border: Color::Rgb(73, 62, 49),
-        muted: Color::Rgb(129, 116, 99),
-        dim: Color::Rgb(78, 71, 61),
-    },
-)];
+pub const THEMES: &[(&str, Palette)] = &[
+    (
+        "sampler",
+        Palette {
+            background: Color::Rgb(21, 20, 18),
+            surface: Color::Rgb(28, 26, 23),
+            raised: Color::Rgb(39, 35, 30),
+            well: Color::Rgb(25, 23, 20),
+            text: Color::Rgb(216, 199, 163),
+            accent: Color::Rgb(225, 163, 59),
+            accent_dim: Color::Rgb(76, 54, 24),
+            success: Color::Rgb(145, 179, 107),
+            danger: Color::Rgb(217, 107, 95),
+            border: Color::Rgb(73, 62, 49),
+            muted: Color::Rgb(129, 116, 99),
+            dim: Color::Rgb(78, 71, 61),
+        },
+    ),
+    (
+        "sampler-light",
+        Palette {
+            background: Color::Rgb(239, 232, 218),
+            surface: Color::Rgb(230, 221, 203),
+            raised: Color::Rgb(221, 210, 187),
+            well: Color::Rgb(226, 216, 196),
+            text: Color::Rgb(58, 52, 39),
+            accent: Color::Rgb(176, 120, 24),
+            accent_dim: Color::Rgb(233, 207, 150),
+            success: Color::Rgb(110, 143, 63),
+            danger: Color::Rgb(184, 80, 63),
+            border: Color::Rgb(181, 165, 131),
+            muted: Color::Rgb(133, 119, 99),
+            dim: Color::Rgb(171, 157, 133),
+        },
+    ),
+    (
+        "gruvbox",
+        Palette {
+            background: Color::Rgb(40, 40, 40),
+            surface: Color::Rgb(50, 48, 47),
+            raised: Color::Rgb(60, 56, 54),
+            well: Color::Rgb(29, 32, 33),
+            text: Color::Rgb(235, 219, 178),
+            accent: Color::Rgb(250, 189, 47),
+            accent_dim: Color::Rgb(80, 73, 69),
+            success: Color::Rgb(184, 187, 38),
+            danger: Color::Rgb(251, 73, 52),
+            border: Color::Rgb(102, 92, 84),
+            muted: Color::Rgb(146, 131, 116),
+            dim: Color::Rgb(124, 111, 100),
+        },
+    ),
+    (
+        "gruvbox-light",
+        Palette {
+            background: Color::Rgb(251, 241, 199),
+            surface: Color::Rgb(242, 229, 188),
+            raised: Color::Rgb(235, 219, 178),
+            well: Color::Rgb(237, 224, 192),
+            text: Color::Rgb(60, 56, 54),
+            accent: Color::Rgb(181, 118, 20),
+            accent_dim: Color::Rgb(213, 196, 161),
+            success: Color::Rgb(121, 116, 14),
+            danger: Color::Rgb(204, 36, 29),
+            border: Color::Rgb(168, 153, 132),
+            muted: Color::Rgb(124, 111, 100),
+            dim: Color::Rgb(146, 131, 116),
+        },
+    ),
+    (
+        "tokyo-night",
+        Palette {
+            background: Color::Rgb(22, 22, 30),
+            surface: Color::Rgb(26, 27, 38),
+            raised: Color::Rgb(36, 40, 59),
+            well: Color::Rgb(15, 15, 22),
+            text: Color::Rgb(192, 202, 245),
+            accent: Color::Rgb(122, 162, 247),
+            accent_dim: Color::Rgb(48, 53, 78),
+            success: Color::Rgb(158, 206, 106),
+            danger: Color::Rgb(247, 118, 142),
+            border: Color::Rgb(41, 46, 66),
+            muted: Color::Rgb(86, 95, 137),
+            dim: Color::Rgb(65, 72, 104),
+        },
+    ),
+    (
+        "tokyo-night-light",
+        Palette {
+            background: Color::Rgb(225, 226, 231),
+            surface: Color::Rgb(216, 218, 226),
+            raised: Color::Rgb(207, 210, 221),
+            well: Color::Rgb(221, 224, 232),
+            text: Color::Rgb(55, 96, 191),
+            accent: Color::Rgb(46, 125, 233),
+            accent_dim: Color::Rgb(196, 200, 218),
+            success: Color::Rgb(88, 117, 57),
+            danger: Color::Rgb(245, 42, 101),
+            border: Color::Rgb(168, 174, 203),
+            muted: Color::Rgb(132, 140, 181),
+            dim: Color::Rgb(154, 165, 206),
+        },
+    ),
+    (
+        "rose-pine",
+        Palette {
+            background: Color::Rgb(25, 23, 36),
+            surface: Color::Rgb(31, 29, 46),
+            raised: Color::Rgb(38, 35, 58),
+            well: Color::Rgb(19, 17, 32),
+            text: Color::Rgb(224, 222, 244),
+            accent: Color::Rgb(246, 193, 119),
+            accent_dim: Color::Rgb(64, 61, 82),
+            success: Color::Rgb(49, 116, 143),
+            danger: Color::Rgb(235, 111, 146),
+            border: Color::Rgb(49, 47, 69),
+            muted: Color::Rgb(144, 140, 170),
+            dim: Color::Rgb(110, 106, 134),
+        },
+    ),
+    (
+        "rose-pine-light",
+        Palette {
+            background: Color::Rgb(250, 244, 237),
+            surface: Color::Rgb(255, 250, 243),
+            raised: Color::Rgb(244, 237, 232),
+            well: Color::Rgb(247, 240, 233),
+            text: Color::Rgb(87, 82, 121),
+            accent: Color::Rgb(234, 157, 52),
+            accent_dim: Color::Rgb(242, 233, 225),
+            success: Color::Rgb(40, 105, 131),
+            danger: Color::Rgb(180, 99, 122),
+            border: Color::Rgb(223, 218, 217),
+            muted: Color::Rgb(121, 117, 147),
+            dim: Color::Rgb(152, 147, 165),
+        },
+    ),
+    (
+        "kanagawa",
+        Palette {
+            background: Color::Rgb(31, 31, 40),
+            surface: Color::Rgb(42, 42, 51),
+            raised: Color::Rgb(54, 54, 70),
+            well: Color::Rgb(26, 26, 34),
+            text: Color::Rgb(220, 215, 186),
+            accent: Color::Rgb(230, 195, 132),
+            accent_dim: Color::Rgb(54, 54, 70),
+            success: Color::Rgb(152, 187, 108),
+            danger: Color::Rgb(228, 106, 120),
+            border: Color::Rgb(42, 42, 51),
+            muted: Color::Rgb(114, 113, 105),
+            dim: Color::Rgb(92, 92, 109),
+        },
+    ),
+    (
+        "kanagawa-light",
+        Palette {
+            background: Color::Rgb(242, 236, 188),
+            surface: Color::Rgb(220, 213, 174),
+            raised: Color::Rgb(205, 201, 164),
+            well: Color::Rgb(233, 226, 181),
+            text: Color::Rgb(84, 84, 100),
+            accent: Color::Rgb(102, 147, 191),
+            accent_dim: Color::Rgb(220, 213, 174),
+            success: Color::Rgb(110, 145, 95),
+            danger: Color::Rgb(196, 116, 110),
+            border: Color::Rgb(201, 195, 145),
+            muted: Color::Rgb(128, 128, 103),
+            dim: Color::Rgb(168, 164, 137),
+        },
+    ),
+    (
+        "everforest",
+        Palette {
+            background: Color::Rgb(45, 53, 59),
+            surface: Color::Rgb(52, 63, 68),
+            raised: Color::Rgb(61, 72, 77),
+            well: Color::Rgb(39, 46, 51),
+            text: Color::Rgb(211, 198, 170),
+            accent: Color::Rgb(219, 188, 127),
+            accent_dim: Color::Rgb(65, 75, 80),
+            success: Color::Rgb(167, 192, 128),
+            danger: Color::Rgb(230, 126, 128),
+            border: Color::Rgb(71, 82, 88),
+            muted: Color::Rgb(157, 169, 160),
+            dim: Color::Rgb(122, 132, 120),
+        },
+    ),
+    (
+        "everforest-light",
+        Palette {
+            background: Color::Rgb(253, 246, 227),
+            surface: Color::Rgb(242, 238, 221),
+            raised: Color::Rgb(234, 229, 205),
+            well: Color::Rgb(246, 242, 226),
+            text: Color::Rgb(92, 106, 114),
+            accent: Color::Rgb(223, 160, 0),
+            accent_dim: Color::Rgb(230, 223, 200),
+            success: Color::Rgb(141, 161, 1),
+            danger: Color::Rgb(248, 85, 82),
+            border: Color::Rgb(214, 209, 167),
+            muted: Color::Rgb(121, 133, 143),
+            dim: Color::Rgb(166, 176, 160),
+        },
+    ),
+];
 
 pub fn resolve(name: Option<&str>) -> (&'static str, &'static Palette) {
-    let _ = name;
-    (DEFAULT_THEME, &THEMES[0].1)
+    let found = name.and_then(|name| THEMES.iter().find(|(candidate, _)| *candidate == name));
+    found.map_or((DEFAULT_THEME, &THEMES[0].1), |entry| (&entry.0, &entry.1))
 }
 
-pub fn cycle(_current: Option<&str>) -> &'static str {
-    DEFAULT_THEME
+pub fn cycle(current: Option<&str>) -> &'static str {
+    let index = current
+        .and_then(|name| THEMES.iter().position(|(candidate, _)| *candidate == name))
+        .map_or(0, |index| index);
+    let next = (index + 1) % THEMES.len();
+    THEMES[next].0
 }
 
 impl From<&Palette> for KeyboardStyles {
