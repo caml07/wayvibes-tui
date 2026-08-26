@@ -1,7 +1,7 @@
 # wayvibes-tui
 
 [![CI](https://github.com/caml07/wayvibes-tui/actions/workflows/ci.yml/badge.svg)](https://github.com/caml07/wayvibes-tui/actions/workflows/ci.yml)
-[![AUR](https://img.shields.io/aur/version/wayvibes-tui)](https://aur.archlinux.org/packages/wayvibes-tui)
+![AUR: WIP](https://img.shields.io/badge/AUR-WIP-lightgrey?logo=archlinux)
 [![Rust](https://img.shields.io/badge/rust-1.88+-orange?logo=rust)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -9,13 +9,15 @@ A native Linux terminal interface for [WayVibes](https://github.com/sahaj-b/wayv
 
 Browse soundpacks, inspect their key mappings, route keyboard/audio devices, and supervise WayVibes from a responsive sampler-deck interface. Real evdev key presses light up the rendered keyboard without grabbing the device or storing key history.
 
+[Install](#install) · [First run](#first-run) · [Controls](#controls) · [Themes](#themes) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+
 ## Demo
 
 https://github.com/user-attachments/assets/62ef0604-d102-434b-a7e6-67cf8674f2fa
 
 The deprecated Python/Textual implementation remains available in the [`legacy-python`](https://github.com/caml07/wayvibes-tui/tree/legacy-python) branch.
 
-## Features
+## What It Does
 
 - Native Rust executable with no Python or pipx runtime.
 - Enclosed mechanical keycaps with adaptive TKL/full-size layouts.
@@ -29,17 +31,9 @@ The deprecated Python/Textual implementation remains available in the [`legacy-p
 - PulseAudio/PipeWire sink discovery with a best-effort `PULSE_SINK` override.
 - Non-interactive compatibility report for support requests.
 
-## Install from AUR
+## Install
 
-On Arch Linux and derivatives, install the tagged release with your AUR helper:
-
-```sh
-yay -S wayvibes-tui        # or: paru -S wayvibes-tui
-```
-
-The package builds from source with Cargo, installs `/usr/bin/wayvibes-tui`, and depends on [`wayvibes-git`](https://aur.archlinux.org/packages/wayvibes-git) for the audio engine. Remember to log out after installation if you were just added to the `input` group.
-
-## Quick Install
+### Quick Install
 
 The installer can set up both WayVibes and the Rust TUI from a clean supported Linux installation:
 
@@ -56,19 +50,34 @@ curl --proto '=https' --tlsv1.2 -sSf \
   | bash -s -- --yes
 ```
 
-The installer:
-
-1. Detects an existing `wayvibes` executable and keeps it.
-2. Otherwise installs build/audio dependencies on Arch/CachyOS, Debian/Ubuntu, or Fedora.
-3. Clones WayVibes into `~/wayvibes`, builds it, and installs it in `/usr/local/bin`.
-4. Adds the current user to the `input` group when needed.
-5. Installs the official minimal Rust toolchain with rustup when Cargo is missing.
-6. Builds the locked `main` branch and installs `wayvibes-tui` in `~/.cargo/bin`.
-7. Runs `wayvibes-tui --diagnose`.
-
-The script uses `sudo` only for system packages, `/usr/local/bin/wayvibes`, and input-group membership. Do not run the entire installer with `sudo`.
+The installer detects an existing WayVibes install, otherwise builds it, configures input access, installs Rust if needed, installs the TUI, and runs `wayvibes-tui --diagnose`. It uses `sudo` only for system packages, `/usr/local/bin/wayvibes`, and input-group membership. Do not run the entire installer with `sudo`.
 
 See [Installation](docs/INSTALLATION.md) for every package, installer option, manual command, PATH setup, update, and uninstall procedure.
+
+### AUR: WIP
+
+> [!NOTE]
+> The `PKGBUILD` is ready, but the package is not published yet. AUR has temporarily disabled new account registrations, so publication is blocked until registrations reopen.
+
+When it is available, Arch Linux users will be able to install it with:
+
+```sh
+yay -S wayvibes-tui        # or: paru -S wayvibes-tui
+```
+
+It will depend on [`wayvibes-git`](https://aur.archlinux.org/packages/wayvibes-git) for the audio engine.
+
+### Manual Build
+
+With WayVibes, Rust 1.88+, and the required input permissions already configured:
+
+```sh
+git clone https://github.com/caml07/wayvibes-tui
+cd wayvibes-tui
+cargo install --path . --locked
+```
+
+Cargo installs the executable in `~/.cargo/bin`. If the command is not found after installation, restart the shell or follow the [PATH instructions](docs/INSTALLATION.md#cargo-path).
 
 ## Requirements
 
@@ -128,6 +137,9 @@ Theme Lab ships with Sampler, Gruvbox, Tokyo Night, Rosé Pine, Kanagawa, and Ev
 
 To add a theme, create `$XDG_CONFIG_HOME/wayvibes-tui/themes.json` (or `~/.config/wayvibes-tui/themes.json` when `XDG_CONFIG_HOME` is unset), then restart the TUI:
 
+<details>
+<summary>Custom theme example</summary>
+
 ```json
 {
   "midnight-teal": {
@@ -147,23 +159,13 @@ To add a theme, create `$XDG_CONFIG_HOME/wayvibes-tui/themes.json` (or `~/.confi
 }
 ```
 
+</details>
+
 Every theme requires all twelve `#rrggbb` fields. Open Theme Lab with `t` and use `j`/`k` to preview it. A name matching a built-in theme overrides that palette. See [Themes](docs/THEMES.md) for the full reference.
 
 ## Preview Mode
 
 Use `Alt+P` in the TUI or start with `wayvibes-tui --demo`. Preview locks all normal terminal controls, so you can type freely and see the evdev keybed glow without starting WayVibes or writing settings. Theme Lab selections made in preview last only for the current session.
-
-## Manual Build
-
-With WayVibes, Rust 1.88+, and the required input permissions already configured:
-
-```sh
-git clone https://github.com/caml07/wayvibes-tui
-cd wayvibes-tui
-cargo install --path . --locked
-```
-
-Cargo installs the executable in `~/.cargo/bin`. If the command is not found after installation, restart the shell or follow the [PATH instructions](docs/INSTALLATION.md#cargo-path).
 
 ## Update
 
@@ -194,7 +196,9 @@ sudo make -C ~/wayvibes uninstall
 
 Configuration and logs are not removed automatically.
 
-## Files
+## Reference
+
+### Files
 
 The application follows the XDG base directory specification:
 
@@ -208,13 +212,13 @@ The application follows the XDG base directory specification:
 
 When an XDG variable is unset, the usual `~/.config`, `~/.local/state`, or protected per-user runtime fallback is used. Existing Python TUI configuration is imported; obsolete Python-only fields are ignored.
 
-## Live Key Monitor
+### Live Key Monitor
 
 The sampler deck opens the configured evdev keyboard in non-blocking mode while the TUI is visible. It never calls `EVIOCGRAB`, so WayVibes receives the same events independently. The UI keeps only currently pressed keycodes and a short 180 ms glow; it does not decode text or retain key history.
 
 Mapped keys glow amber. A pressed key without a soundpack mapping glows red, which makes incomplete packs visible immediately.
 
-## Audio Compatibility
+### Audio Compatibility
 
 WayVibes currently initializes miniaudio with the default playback device and exposes no native output-device option. The TUI can discover PulseAudio/PipeWire sinks and set `PULSE_SINK`, but this remains best-effort for other miniaudio backends.
 
