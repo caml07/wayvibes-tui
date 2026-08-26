@@ -414,10 +414,9 @@ fn render_fader(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
     let desired = app.config.wayvibes.volume;
     let active = app.process.active_spec().map(|spec| spec.volume);
     let bar_width = area.width.saturating_sub(46).clamp(12, 34) as usize;
-    let desired_position =
-        ((desired / 10.0) * (bar_width.saturating_sub(1)) as f32).round() as usize;
     let active_position = active
-        .map(|volume| ((volume / 10.0) * (bar_width.saturating_sub(1)) as f32).round() as usize);
+        .map(|volume| ((volume / 10.0) * bar_width as f32).floor() as usize)
+        .map(|position| position.min(bar_width.saturating_sub(1)));
     let mut spans = vec![
         Span::styled("󰕾 VOL ", Style::new().fg(palette.muted)),
         Span::styled(
@@ -425,13 +424,18 @@ fn render_fader(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
             Style::new().fg(palette.accent).bold(),
         ),
     ];
-    for position in 0..bar_width {
+    for (position, symbol) in fader_fill(desired, bar_width).into_iter().enumerate() {
         let (symbol, style) = if active_position == Some(position) {
             ("◆", Style::new().fg(palette.success).bold())
-        } else if position <= desired_position {
-            ("━", Style::new().fg(palette.accent))
         } else {
-            ("─", Style::new().fg(palette.dim))
+            (
+                symbol,
+                Style::new().fg(if symbol == "─" {
+                    palette.dim
+                } else {
+                    palette.accent
+                }),
+            )
         };
         spans.push(Span::styled(symbol, style));
     }
@@ -452,9 +456,14 @@ fn render_fader(frame: &mut Frame, app: &App, palette: &Palette, area: Rect) {
 }
 
 fn fader_fill(volume: f32, width: usize) -> Vec<&'static str> {
-    let position = ((volume.clamp(0.0, 10.0) / 10.0) * width as f32).round() as usize;
+    const FRACTION: [&str; 8] = ["─", "▏", "▎", "▍", "▌", "▋", "▊", "▉"];
+    let eighths = ((volume.clamp(0.0, 10.0) / 10.0) * width as f32 * 8.0).round() as usize;
     (0..width)
-        .map(|index| if index < position { "━" } else { "─" })
+        .map(|index| match eighths.saturating_sub(index * 8) {
+            0 => "─",
+            remaining if remaining < 8 => FRACTION[remaining],
+            _ => "━",
+        })
         .collect()
 }
 

@@ -181,7 +181,7 @@ impl App {
             return Ok(());
         }
         if self.demo
-            && self.mode != Mode::Themes
+            && !matches!(self.mode, Mode::Themes | Mode::Quit)
             && !matches!(key.code, KeyCode::Esc | KeyCode::Char('q' | '?' | 't'))
         {
             return Ok(());
@@ -732,13 +732,19 @@ mod tests {
         let mut leave = test_app();
         leave.demo = true;
         leave.mode = Mode::Quit;
-        leave.handle_event(Event::Key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::NONE)))?;
+        leave.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('l'),
+            KeyModifiers::NONE,
+        )))?;
         assert!(leave.should_quit);
 
         let mut stop = test_app();
         stop.demo = true;
         stop.mode = Mode::Quit;
-        stop.handle_event(Event::Key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE)))?;
+        stop.handle_event(Event::Key(KeyEvent::new(
+            KeyCode::Char('s'),
+            KeyModifiers::NONE,
+        )))?;
         assert!(stop.quit_after_stop);
         assert_eq!(stop.mode, Mode::Main);
         Ok(())
