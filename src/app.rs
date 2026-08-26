@@ -52,6 +52,7 @@ impl Notice {
 
 pub struct App {
     pub config: Config,
+    pub demo: bool,
     pub themes: ThemeSet,
     pub config_path: PathBuf,
     pub soundpacks: Vec<Soundpack>,
@@ -73,7 +74,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new() -> Result<Self> {
+    pub fn new(demo: bool) -> Result<Self> {
         let (config, config_path) = Config::load()?;
         let process = ProcessManager::load()?;
         let soundpacks = soundpack::discover(&config.general.soundpacks_dir);
@@ -116,6 +117,7 @@ impl App {
 
         Ok(Self {
             config,
+            demo,
             themes,
             config_path,
             soundpacks,
@@ -487,6 +489,7 @@ mod tests {
     fn test_app() -> App {
         App {
             config: Config::default(),
+            demo: false,
             themes: ThemeSet::builtin(),
             config_path: PathBuf::from("/tmp/unused-wayvibes-tui-app-test.json"),
             soundpacks: Vec::new(),
@@ -521,6 +524,48 @@ mod tests {
             KeyModifiers::NONE,
         )))?;
         assert_eq!(app.config.ui.theme.as_deref(), Some("gruvbox"));
+        Ok(())
+    }
+
+    #[test]
+    fn alt_p_toggles_demo_mode() -> Result<()> {
+        let mut app = test_app();
+        assert!(!app.demo);
+        let press = || Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::ALT));
+        app.handle_event(press())?;
+        assert!(app.demo);
+        app.handle_event(press())?;
+        assert!(!app.demo);
+        Ok(())
+    }
+
+    #[test]
+    fn demo_blocks_mutating_actions_with_a_notice() -> Result<()> {
+        let mut app = test_app();
+        app.demo = true;
+        for key in ['s', '[', ']', 'd', 'o'] {
+            app.handle_event(Event::Key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE)))?;
+            let notice = app.notice.as_ref().expect("blocked action explains itself");
+            assert!(
+                notice.text.contains("Preview"),
+                "action {key} should be blocked by a Preview notice"
+            );
+            app.notice = None;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn demo_navigation_skips_config_persistence() -> Result<()> {
+        let directory = std::env::temp_dir().join("wayvibes-tui-demo-persist");
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("config.json");
+        let _ = std::fs::remove_file(&path);
+        let mut app = test_app();
+        app.config_path = path.clone();
+        app.demo = true;
+        app.handle_event(Event::Key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE)))?;
+        assert!(!path.exists(), "preview navigation must not write config");
         Ok(())
     }
 }

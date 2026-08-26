@@ -40,7 +40,8 @@ fn main() -> Result<()> {
         signal_hook::flag::register(signal, Arc::clone(&shutdown))?;
     }
 
-    let mut app = App::new()?;
+    let demo = std::env::args().any(|argument| argument == "--demo");
+    let mut app = App::new(demo)?;
     let mut terminal = match ratatui::try_init() {
         Ok(terminal) => terminal,
         Err(error) => {

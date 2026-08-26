@@ -816,6 +816,7 @@ mod tests {
         pack_state.select(Some(0));
         App {
             config: Config::default(),
+            demo: false,
             themes: ThemeSet::builtin(),
             config_path: PathBuf::from("/tmp/unused-wayvibes-tui-test.json"),
             soundpacks: vec![Soundpack {
