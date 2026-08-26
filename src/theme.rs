@@ -347,7 +347,7 @@ impl ThemeSet {
             .entries
             .iter()
             .position(|(candidate, _, _)| Some(*candidate) == current)
-            .map_or(0, |index| index);
+            .unwrap_or(0);
         self.entries[(index + 1) % self.entries.len()].0
     }
 
