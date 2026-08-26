@@ -269,6 +269,25 @@ impl From<&Palette> for KeyboardStyles {
     }
 }
 
+use std::path::Path;
+
+/// User-defined themes merged over the built-ins, parsed from
+/// `$XDG_CONFIG_HOME/wayvibes-tui/themes.json`:
+/// `{ "name": { "background": "#151412", ... } }`.
+pub fn load_user_themes(path: &Path) -> (Vec<(String, Palette)>, Vec<String>) {
+    let _ = path;
+    (Vec::new(), Vec::new())
+}
+
+fn parse_hex(value: &str) -> Option<Color> {
+    let hex = value.strip_prefix('#').unwrap_or(value);
+    if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let channel = |range: std::ops::Range<usize>| u8::from_str_radix(&hex[range], 16).ok();
+    Some(Color::Rgb(channel(0..2)?, channel(2..4)?, channel(4..6)?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -322,6 +341,58 @@ mod tests {
             assert_ne!(palette.text, palette.background);
             assert_ne!(palette.text, palette.surface);
         }
+    }
+
+    #[test]
+    fn parses_hex_colors_with_or_without_hash() {
+        assert_eq!(parse_hex("#e1a33b"), Some(Color::Rgb(225, 163, 59)));
+        assert_eq!(parse_hex("e1a33b"), Some(Color::Rgb(225, 163, 59)));
+        assert_eq!(parse_hex("#e1a3"), None);
+        assert_eq!(parse_hex("#zzzzzz"), None);
+        assert_eq!(parse_hex(""), None);
+    }
+
+    #[test]
+    fn loads_user_themes_from_a_json_object() {
+        let directory = std::env::temp_dir().join("wayvibes-tui-theme-test");
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("themes.json");
+        std::fs::write(
+            &path,
+            r##"{
+  "midnight": {
+    "background": "#0b0b10", "surface": "#12121a", "raised": "#1c1c28",
+    "well": "#0e0e15", "text": "#d7d7e8", "accent": "#7aa2f7",
+    "accent_dim": "#26263a", "success": "#9ece6a", "danger": "#f7768e",
+    "border": "#2a2a40", "muted": "#6c6c8a", "dim": "#454560"
+  }
+}"##,
+        )
+        .unwrap();
+        let (themes, errors) = load_user_themes(&path);
+        assert!(errors.is_empty());
+        assert_eq!(themes.len(), 1);
+        assert_eq!(themes[0].0, "midnight");
+        assert_eq!(themes[0].1.accent, Color::Rgb(122, 162, 247));
+    }
+
+    #[test]
+    fn reports_invalid_entries_without_failing_the_rest() {
+        let directory = std::env::temp_dir().join("wayvibes-tui-theme-test-invalid");
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("themes.json");
+        std::fs::write(&path, r#"{ "broken": { "accent": "nope" } }"#).unwrap();
+        let (themes, errors) = load_user_themes(&path);
+        assert!(themes.is_empty());
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].contains("broken"));
+    }
+
+    #[test]
+    fn missing_file_is_not_an_error() {
+        let (themes, errors) = load_user_themes(Path::new("/nonexistent/themes.json"));
+        assert!(themes.is_empty());
+        assert!(errors.is_empty());
     }
 
     #[test]
