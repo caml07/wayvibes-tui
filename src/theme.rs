@@ -319,9 +319,67 @@ impl PaletteFile {
     }
 }
 
-/// User-defined themes merged over the built-ins, parsed from
+/// Built-in registry plus user themes loaded from
 /// `$XDG_CONFIG_HOME/wayvibes-tui/themes.json`:
 /// `{ "name": { "background": "#151412", ... } }`.
+pub struct ThemeSet {
+    entries: Vec<(&'static str, Palette, bool)>,
+}
+
+impl ThemeSet {
+    pub fn load(user_path: &Path) -> Self {
+        let mut entries = THEMES
+            .iter()
+            .map(|(name, palette)| (*name, *palette, true))
+            .collect::<Vec<_>>();
+        let (user, _errors) = load_user_themes(user_path);
+        for (name, palette) in user {
+            if let Some(slot) = entries.iter_mut().find(|(builtin, _, _)| *builtin == name) {
+                slot.1 = palette;
+            } else {
+                entries.push((Box::leak(name.into_boxed_str()), palette, false));
+            }
+        }
+        Self { entries }
+    }
+
+    pub fn builtin() -> Self {
+        Self::load(Path::new("/nonexistent/themes.json"))
+    }
+
+    pub fn resolve<'a>(&'a self, name: Option<&str>) -> (&'static str, &'a Palette) {
+        let found = self
+            .entries
+            .iter()
+            .find(|(candidate, _, _)| Some(*candidate) == name);
+        found.map_or((DEFAULT_THEME, &self.entries[0].1), |(name, palette, _)| {
+            (name, palette)
+        })
+    }
+
+    pub fn cycle(&self, current: Option<&str>) -> &'static str {
+        let index = self
+            .entries
+            .iter()
+            .position(|(candidate, _, _)| Some(*candidate) == current)
+            .map_or(0, |index| index);
+        self.entries[(index + 1) % self.entries.len()].0
+    }
+
+    pub fn is_custom(&self, name: Option<&str>) -> bool {
+        !self
+            .resolve(name)
+            .0
+            .is_empty()
+            && self
+                .entries
+                .iter()
+                .any(|(candidate, _, builtin)| Some(*candidate) == name && !*builtin)
+    }
+}
+
+/// User-defined themes merged over the built-ins, parsed from
+/// `$XDG_CONFIG_HOME/wayvibes-tui/themes.json`.
 pub fn load_user_themes(path: &Path) -> (Vec<(String, Palette)>, Vec<String>) {
     let Ok(raw) = fs::read_to_string(path) else {
         return (Vec::new(), Vec::new());
@@ -454,6 +512,64 @@ mod tests {
         let (themes, errors) = load_user_themes(Path::new("/nonexistent/themes.json"));
         assert!(themes.is_empty());
         assert!(errors.is_empty());
+    }
+
+    #[test]
+    fn themeset_merges_user_entries_after_builtins() {
+        let directory = std::env::temp_dir().join("wayvibes-tui-themeset");
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("themes.json");
+        std::fs::write(
+            &path,
+            r##"{
+  "midnight": {
+    "background": "#0b0b10", "surface": "#12121a", "raised": "#1c1c28",
+    "well": "#0e0e15", "text": "#d7d7e8", "accent": "#7aa2f7",
+    "accent_dim": "#26263a", "success": "#9ece6a", "danger": "#f7768e",
+    "border": "#2a2a40", "muted": "#6c6c8a", "dim": "#454560"
+  }
+}"##,
+        )
+        .unwrap();
+        let set = ThemeSet::load(&path);
+        assert_eq!(set.cycle(None), "sampler-light");
+
+        let (name, palette) = set.resolve(Some("midnight"));
+        assert_eq!(name, "midnight");
+        assert_eq!(palette.accent, Color::Rgb(122, 162, 247));
+        assert!(set.is_custom(Some("midnight")));
+        assert!(!set.is_custom(Some("sampler")));
+        // cycling reaches the custom entry and wraps back to the first builtin
+        let mut current = Some("everforest");
+        let mut seen = Vec::new();
+        for _ in 0..2 {
+            current = Some(set.cycle(current));
+            seen.push(current.unwrap().to_owned());
+        }
+        assert_eq!(seen, ["everforest-light".to_owned(), "midnight".to_owned()]);
+    }
+
+    #[test]
+    fn themeset_user_entry_overrides_a_builtin_name() {
+        let directory = std::env::temp_dir().join("wayvibes-tui-themeset-override");
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("themes.json");
+        std::fs::write(
+            &path,
+            r##"{
+  "sampler": {
+    "background": "#000000", "surface": "#111111", "raised": "#222222",
+    "well": "#0a0a0a", "text": "#ffffff", "accent": "#ff0000",
+    "accent_dim": "#330000", "success": "#00ff00", "danger": "#0000ff",
+    "border": "#444444", "muted": "#888888", "dim": "#555555"
+  }
+}"##,
+        )
+        .unwrap();
+        let set = ThemeSet::load(&path);
+        let (name, palette) = set.resolve(Some("sampler"));
+        assert_eq!(name, "sampler");
+        assert_eq!(palette.accent, Color::Rgb(255, 0, 0));
     }
 
     #[test]
